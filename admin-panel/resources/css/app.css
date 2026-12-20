@@ -1,0 +1,105 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+    body,
+    input,
+    button,
+    textarea,
+    select {
+        line-height: 1.5;
+    }
+
+    h1,
+    h2,
+    h3,
+    h4,
+    h5,
+    h6 {
+        line-height: 1.25;
+    }
+}
+
+[x-cloak] {
+    display: none;
+}
+
+/* Header typography and icon sizing for clarity */
+@layer components {
+    .top-header {
+        backdrop-filter: saturate(120%) blur(6px);
+    }
+
+    .top-header .header-search-wrapper {
+        max-width: 560px;
+    }
+
+    .top-header .header-search-wrapper input {
+        font-size: 15px !important;
+        color: #334155 !important;
+    }
+
+    .top-header .header-search-wrapper .search-icon {
+        color: #94A3B8 !important;
+        font-size: 16px !important;
+    }
+
+    .top-header .header-icon-btn {
+        width: 44px;
+        height: 44px;
+        font-size: 18px;
+    }
+
+    .top-header .user-profile-wrapper .user-name {
+        font-size: 14px !important;
+        font-weight: 700 !important;
+        color: #0F172A !important;
+    }
+
+    .top-header .user-profile-wrapper .user-role {
+        font-size: 12px !important;
+        color: #64748B !important;
+    }
+
+}
+
+/* Sidebar typography improvements */
+@layer components {
+    .sidebar-logo-text h2 {
+        font-size: 19px !important;
+        font-weight: 800 !important;
+        letter-spacing: -0.02em !important;
+    }
+
+    .sidebar-logo-text small {
+        font-size: 11px !important;
+    }
+
+    .sidebar-section-title {
+        font-size: 10.5px !important;
+        letter-spacing: 0.1em !important;
+        padding: 14px 12px 6px !important;
+    }
+
+    .sidebar-nav-link {
+        font-size: 14px !important;
+        font-weight: 600 !important;
+        padding: 10px 14px !important;
+        color: #475569 !important;
+    }
+
+    .sidebar-nav-link i {
+        font-size: 15px !important;
+        width: 18px !important;
+    }
+
+    .sidebar-nav-link.active {
+        color: var(--primary-dark, #4338CA) !important;
+        background: var(--primary-light, #EEF2FF) !important;
+    }
+
+    .sidebar {
+        padding-bottom: 32px !important;
+    }
+}

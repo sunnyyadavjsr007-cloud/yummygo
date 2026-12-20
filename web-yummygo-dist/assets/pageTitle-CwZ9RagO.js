@@ -1,0 +1,1 @@
+import{r as e}from"./rolldown-runtime-hePW80VL.js";import{i as t}from"./jsx-runtime-B8Z6QOe4.js";var n=e(t(),1),r=new Set;function i(e){r.forEach(e=>e())}function a(e){(0,n.useEffect)(()=>(i(e??null),()=>i(null)),[e])}export{a as t};

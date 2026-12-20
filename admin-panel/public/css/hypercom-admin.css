@@ -1,0 +1,1071 @@
+/* ==========================================================================
+   HyperCom Design System for HyperDash Admin Panel
+   Matches D:\karn\HyperCom\admin\public\assets\theme\css\admin-premium.css
+   Calm light slate canvas (#f2f7ff), crisp white cards, navy ink (#25396f),
+   and the brand colour across every Blade screen.
+   ========================================================================== */
+
+:root {
+    --ui-scale: 1 !important;
+    --viewport-height: 100vh !important;
+    --admin-ink: #25396f;
+    --admin-muted: #67748e;
+    --admin-border: #e6eaf2;
+    --admin-canvas: #f2f7ff;
+    --admin-surface: #ffffff;
+    /* the brand colour comes from Settings > Branding (the layout sets --primary and --primary-dark) */
+    --admin-accent: var(--primary);
+    --admin-accent-dark: var(--primary-dark);
+    --admin-accent-soft: color-mix(in srgb, var(--primary) 10%, #ffffff);
+    --admin-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 1px 3px rgba(16, 24, 40, 0.06);
+
+    /* Align HyperDash semantic tokens to HyperCom palette */
+    --dark: #25396f;
+    --gray: #67748e;
+    --gray-light: #8a94a9;
+    --border: #e6eaf2;
+    --border-light: #edf0f5;
+    --light: #f2f7ff;
+    --success: #0f9f78;
+    --success-light: #e8f8f1;
+    --warning: #d48a2c;
+    --warning-light: #fff4e4;
+    --danger: #d94b61;
+    --danger-light: #fff0f0;
+    --info: #3b82f6;
+    --info-light: #eaf2ff;
+    --sidebar-width: 276px;
+    --topbar-height: 64px;
+    --radius-xs: 6px;
+    --radius-sm: 8px;
+    --radius-md: 10px;
+    --radius-lg: 12px;
+    --radius-xl: 14px;
+    --shadow-xs: 0 1px 2px rgba(16, 24, 40, 0.04);
+    --shadow-sm: 0 1px 3px rgba(16, 24, 40, 0.06);
+    --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.04), 0 1px 3px rgba(16, 24, 40, 0.06);
+    --shadow-float: 0 6px 18px rgba(37, 57, 111, 0.09);
+    --shadow-dropdown: 0 8px 24px rgba(37, 57, 111, 0.12);
+    --glass-bg-light: #ffffff;
+    --glass-border-light: #e6eaf2;
+    --nav-surface: #ffffff;
+    --topbar-surface: rgba(255, 255, 255, 0.96);
+    --sheet-outline: #e6eaf2;
+    --font-sans: 'Instrument Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+body {
+    font-family: var(--font-sans) !important;
+    font-size: 13.5px !important;
+    zoom: 1 !important;
+    background: var(--admin-canvas) !important;
+    background-image: none !important;
+    color: var(--admin-ink) !important;
+    min-height: 100vh !important;
+    letter-spacing: -0.005em;
+}
+
+button, input, select, textarea, .btn, .form-control, .form-select {
+    font-family: var(--font-sans) !important;
+}
+
+/* ========== SIDEBAR (HyperCom Crisp White Vertical Nav) ========== */
+.sidebar {
+    width: var(--sidebar-width) !important;
+    height: 100vh !important;
+    background: #ffffff !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border-right: 1px solid var(--admin-border) !important;
+    box-shadow: none !important;
+}
+
+.sidebar-logo-section {
+    height: 70px !important;
+    min-height: 70px !important;
+    border-bottom: 1px solid var(--admin-border) !important;
+    padding: 0 18px !important;
+}
+
+.sidebar-logo-icon {
+    background: var(--admin-accent) !important;
+    border-radius: 10px !important;
+    box-shadow: 0 3px 8px color-mix(in srgb, var(--primary) 22%, transparent) !important;
+}
+
+.sidebar-logo-text h2 {
+    color: var(--admin-ink) !important;
+    font-weight: 800 !important;
+}
+
+.sidebar-logo-text h2 span {
+    color: var(--admin-accent) !important;
+}
+
+.sidebar-search-section {
+    background: #ffffff !important;
+    backdrop-filter: none !important;
+    border-bottom: 1px solid var(--admin-border) !important;
+    padding: 10px 12px !important;
+}
+
+.sidebar-search-box input {
+    height: 38px !important;
+    border-radius: 9px !important;
+    border: 1px solid var(--admin-border) !important;
+    background: #f7f9fc !important;
+    color: var(--admin-ink) !important;
+    font-size: 12.5px !important;
+}
+
+.sidebar-search-box input:focus {
+    border-color: #8ea2e6 !important;
+    background: #ffffff !important;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 12%, transparent) !important;
+}
+
+.sidebar-section-title {
+    color: #8a94a9 !important;
+    font-size: 10.5px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.08em !important;
+}
+
+.sidebar-nav-link {
+    min-height: 40px !important;
+    padding: 9px 13px !important;
+    border-radius: 8px !important;
+    color: #67748e !important;
+    font-size: 13.2px !important;
+    font-weight: 600 !important;
+}
+
+.sidebar-nav-link:hover {
+    background: #f0f1f5 !important;
+    color: #25396f !important;
+}
+
+.sidebar-nav-link.active {
+    background: var(--primary) !important;
+    color: #ffffff !important;
+    box-shadow: 0 3px 8px color-mix(in srgb, var(--primary) 22%, transparent) !important;
+}
+
+.sidebar-nav-link.active i,
+.sidebar-nav-link.active .sidebar-submenu-toggle {
+    color: #ffffff !important;
+}
+
+.sidebar-nav-link i {
+    color: inherit !important;
+    opacity: 0.88;
+}
+
+.sidebar-submenu .sidebar-nav-link {
+    min-height: 34px !important;
+    border-radius: 7px !important;
+    color: #67748e !important;
+}
+
+.sidebar-submenu .sidebar-nav-link:hover {
+    background: #f0f1f5 !important;
+    color: #25396f !important;
+}
+
+.sidebar-submenu .sidebar-nav-link.active {
+    background: color-mix(in srgb, var(--primary) 10%, #ffffff) !important;
+    color: var(--primary) !important;
+    box-shadow: none !important;
+    font-weight: 700 !important;
+}
+
+.sidebar-submenu .sidebar-nav-link.active i {
+    color: var(--primary) !important;
+}
+
+.sidebar-badge {
+    background: #e34d59 !important;
+    box-shadow: 0 2px 5px rgba(227, 77, 89, 0.22) !important;
+}
+
+/* ========== TOPBAR HEADER (HyperCom Crisp 64px Bar) ========== */
+.top-header {
+    left: var(--sidebar-width) !important;
+    height: var(--topbar-height) !important;
+    background: rgba(255, 255, 255, 0.96) !important;
+    backdrop-filter: blur(12px) !important;
+    -webkit-backdrop-filter: blur(12px) !important;
+    border-bottom: 1px solid var(--admin-border) !important;
+    box-shadow: none !important;
+    padding: 0 24px !important;
+}
+
+.header-page-title {
+    color: var(--admin-ink) !important;
+    font-size: 17px !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.025em !important;
+}
+
+.header-page-subtitle {
+    color: var(--admin-muted) !important;
+    font-size: 11.5px !important;
+}
+
+.header-search-wrapper input {
+    height: 38px !important;
+    border-radius: 9px !important;
+    border: 1px solid var(--admin-border) !important;
+    background: #f7f9fc !important;
+    color: var(--admin-ink) !important;
+    box-shadow: none !important;
+}
+
+.header-search-wrapper input:focus {
+    border-color: #8ea2e6 !important;
+    background: #ffffff !important;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 12%, transparent) !important;
+}
+
+.header-icon-btn,
+.menu-toggle {
+    width: 38px !important;
+    height: 38px !important;
+    border-radius: 9px !important;
+    border: 1px solid var(--admin-border) !important;
+    background: #ffffff !important;
+    color: #69758a !important;
+    box-shadow: none !important;
+}
+
+.header-icon-btn:hover,
+.menu-toggle:hover {
+    border-color: #cbd5f2 !important;
+    background: var(--admin-accent-soft) !important;
+    color: var(--admin-accent) !important;
+    transform: none !important;
+}
+
+.user-profile-wrapper {
+    border-radius: 10px !important;
+    border: 1px solid var(--admin-border) !important;
+    background: #ffffff !important;
+    padding: 4px 12px 4px 4px !important;
+}
+
+.user-avatar-lg {
+    border-radius: 8px !important;
+    background: var(--admin-accent) !important;
+}
+
+/* ========== MAIN CANVAS & CARDS (Clean Solid White HyperCom Cards) ========== */
+.main-content {
+    margin-left: var(--sidebar-width) !important;
+    margin-top: var(--topbar-height) !important;
+    width: calc(100% - var(--sidebar-width)) !important;
+    background: var(--admin-canvas) !important;
+}
+
+.page-content {
+    padding: 20px clamp(1rem, 2.2vw, 2.1rem) 48px !important;
+    max-width: 1680px !important;
+}
+
+.stat-card,
+.table-card,
+.card:not(.modal-content):not(.profile-dropdown-menu):not(.dropdown-menu),
+.content-card,
+.filter-section,
+.filter-card,
+.modern-card,
+.settings-card,
+.info-card,
+.chart-card,
+.range-panel,
+.dash-panel,
+.ff-card,
+.stat-card-modern,
+.ff-table-card {
+    background: var(--admin-surface) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border: 1px solid var(--admin-border) !important;
+    border-radius: 12px !important;
+    box-shadow: var(--admin-shadow) !important;
+    animation: none !important;
+}
+
+.stat-card:hover,
+.table-card:hover,
+.modern-card:hover,
+.card:hover:not(.modal-content):not(.profile-dropdown-menu):not(.dropdown-menu) {
+    transform: none !important;
+    border-color: #d6dfee !important;
+    box-shadow: 0 4px 14px rgba(37, 57, 111, 0.07) !important;
+}
+
+.card-header {
+    background: transparent !important;
+    border-bottom: 1px solid #edf0f5 !important;
+    padding: 0.9rem 1.15rem !important;
+}
+
+.card-title {
+    color: var(--admin-ink) !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.015em;
+}
+
+.card-body {
+    padding: 1.15rem !important;
+}
+
+.card-footer {
+    background: #fbfcfe !important;
+    border-top: 1px solid #edf0f5 !important;
+}
+
+/* ========== TABLES (HyperCom Tabler Style) ========== */
+.table thead th,
+.ff-table thead th,
+.ops-table th {
+    padding: 0.8rem 1rem !important;
+    background: #fafbfe !important;
+    border-bottom: 1px solid #e9edf4 !important;
+    color: #758198 !important;
+    font-size: 0.7rem !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.055em !important;
+    text-transform: uppercase !important;
+}
+
+.table tbody td,
+.ff-table tbody td,
+.ops-table td {
+    padding: 0.85rem 1rem !important;
+    border-bottom: 1px solid #edf0f5 !important;
+    color: #344158 !important;
+    vertical-align: middle !important;
+}
+
+.table tbody tr:hover td,
+.ff-table tbody tr:hover td,
+.ops-table tr:hover td {
+    background: #fafaff !important;
+}
+
+/* ========== BUTTONS & INPUTS (HyperCom Crisp 6px Radius) ========== */
+.btn {
+    border-radius: 6px !important;
+    min-height: 36px;
+    font-weight: 600 !important;
+    box-shadow: none !important;
+}
+
+.btn-sm {
+    border-radius: 5px !important;
+    min-height: 30px;
+}
+
+.btn-primary {
+    background: var(--admin-accent) !important;
+    border-color: var(--admin-accent) !important;
+    color: #ffffff !important;
+    box-shadow: 0 3px 8px color-mix(in srgb, var(--primary) 16%, transparent) !important;
+}
+
+.btn-primary:hover {
+    background: var(--admin-accent-dark) !important;
+    border-color: var(--admin-accent-dark) !important;
+    box-shadow: 0 5px 12px color-mix(in srgb, var(--primary) 22%, transparent) !important;
+}
+
+.btn-outline-primary {
+    border: 1px solid #cbd5f2 !important;
+    color: var(--admin-accent) !important;
+    background: #ffffff !important;
+}
+
+.btn-outline-primary:hover {
+    background: var(--admin-accent) !important;
+    border-color: var(--admin-accent) !important;
+    color: #ffffff !important;
+}
+
+.btn-outline-secondary,
+.btn-light {
+    border: 1px solid #dfe4ed !important;
+    color: #526078 !important;
+    background: #ffffff !important;
+}
+
+.btn-outline-secondary:hover,
+.btn-light:hover {
+    border-color: #c7cddd !important;
+    color: #344158 !important;
+    background: #f7f8fc !important;
+}
+
+.btn-success {
+    background: #0f9f78 !important;
+    border-color: #0f9f78 !important;
+    color: #ffffff !important;
+}
+
+.btn-danger {
+    background: #d94b61 !important;
+    border-color: #d94b61 !important;
+    color: #ffffff !important;
+}
+
+.form-control,
+.form-select,
+.input-group-text {
+    min-height: 40px;
+    border-radius: 7px !important;
+    border: 1px solid #dfe4ed !important;
+    background-color: #ffffff !important;
+    backdrop-filter: none !important;
+    color: var(--admin-ink) !important;
+    box-shadow: none !important;
+}
+
+.form-control:focus,
+.form-select:focus {
+    border-color: #8ea2e6 !important;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 14%, transparent) !important;
+    transform: none !important;
+}
+
+.form-label,
+label {
+    color: #47536a !important;
+    font-weight: 600 !important;
+}
+
+/* ========== HYPERCOM DASHBOARD OVERVIEW & KPI CLASSES ========== */
+.dashboard-intro {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 1rem;
+    padding: 0.25rem 0 0.25rem;
+}
+
+.dashboard-eyebrow {
+    display: inline-block;
+    margin-bottom: 0.3rem;
+    color: #71809b;
+    font-size: 0.75rem;
+    font-weight: 700;
+}
+
+.dashboard-title {
+    margin: 0;
+    color: #1c2740;
+    font-size: clamp(1.4rem, 2.2vw, 1.85rem);
+    font-weight: 700;
+    letter-spacing: -0.04em;
+    line-height: 1.15;
+}
+
+.dashboard-description {
+    margin: 0.35rem 0 0;
+    color: #7b879a;
+    font-size: 0.88rem;
+}
+
+.dashboard-intro-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+}
+
+.dashboard-period-filter {
+    display: inline-flex;
+    min-height: 38px;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.2rem 0.65rem;
+    border: 1px solid var(--admin-border);
+    border-radius: 8px;
+    color: var(--admin-accent);
+    background: #ffffff;
+}
+
+.dashboard-period-filter .form-select {
+    width: auto;
+    min-width: 9rem;
+    min-height: 32px !important;
+    padding: 0.15rem 1.75rem 0.15rem 0.25rem !important;
+    border: 0 !important;
+    background-color: transparent !important;
+    font-size: 0.8rem !important;
+    font-weight: 600;
+    color: var(--admin-ink) !important;
+}
+
+/* 4-Card Today Strip */
+.dashboard-today-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.75rem;
+}
+
+.dashboard-today-card {
+    display: flex;
+    min-width: 0;
+    min-height: 76px;
+    align-items: center;
+    gap: 0.8rem;
+    padding: 0.8rem 0.95rem;
+    border: 1px solid var(--admin-border);
+    border-radius: 13px;
+    background: #ffffff;
+    box-shadow: 0 2px 10px rgba(16, 24, 40, 0.035);
+}
+
+.dashboard-today-icon,
+.dashboard-kpi-icon {
+    display: inline-flex;
+    width: 40px;
+    height: 40px;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    border-radius: 11px;
+    font-size: 1rem;
+}
+
+.dashboard-today-copy {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 0.12rem;
+}
+
+.dashboard-today-label {
+    color: var(--admin-muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.25;
+}
+
+.dashboard-today-copy strong {
+    overflow: hidden;
+    color: var(--admin-ink);
+    font-size: 1.15rem;
+    font-weight: 750;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+/* 10-Card HyperCom KPI Grid (5 cols on desktop) */
+.dashboard-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0.75rem;
+}
+
+.dashboard-kpi-card {
+    min-width: 0;
+    border-radius: 13px !important;
+}
+
+.dashboard-kpi-card .card-body {
+    min-height: 128px;
+    padding: 0.95rem !important;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+.dashboard-kpi-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.4rem;
+}
+
+.dashboard-kpi-label {
+    margin-top: 0.65rem;
+    overflow: hidden;
+    color: var(--admin-muted);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-overflow: ellipsis;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.dashboard-kpi-value {
+    margin-top: 0.15rem;
+    overflow: hidden;
+    color: var(--admin-ink);
+    font-size: clamp(1.08rem, 1.45vw, 1.38rem);
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.03em;
+    line-height: 1.25;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dashboard-kpi-sub {
+    margin-top: 0.25rem;
+    color: var(--admin-muted);
+    font-size: 0.71rem;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.dashboard-kpi-trend {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    padding: 0.18rem 0.45rem;
+    border-radius: 20px;
+    color: #07865d;
+    background: #e9f8f1;
+    font-size: 0.66rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.dashboard-kpi-trend.is-down {
+    color: #d0444d;
+    background: #fff0f0;
+}
+
+.dashboard-kpi-trend.is-flat {
+    color: #738099;
+    background: #f0f2f6;
+}
+
+/* Order Funnel Bars */
+.dashboard-status-list {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.9rem;
+}
+
+.dashboard-status-row {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    color: var(--admin-ink);
+    font-size: 0.82rem;
+}
+
+.dashboard-status-icon {
+    display: inline-flex;
+    width: 36px;
+    height: 36px;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    border-radius: 10px;
+    color: var(--status-color);
+    background: color-mix(in srgb, var(--status-color) 12%, #ffffff);
+    font-size: 0.95rem;
+}
+
+.dashboard-status-track {
+    height: 6px;
+    margin-top: 0.35rem;
+    overflow: hidden;
+    border-radius: 10px;
+    background: #edf0f5;
+}
+
+.dashboard-status-track span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--status-color);
+}
+
+/* Soft Tones (HyperCom) */
+.tone-blue { color: #3b82f6; background: #eaf2ff; }
+.tone-green { color: #059669; background: #e8f8f1; }
+.tone-amber { color: #d48a2c; background: #fff4e4; }
+.tone-red { color: #dc4c55; background: #fff0f0; }
+.tone-cyan { color: #0e9fbd; background: #e7f8fb; }
+.tone-violet { color: #7158d8; background: #f0edff; }
+.tone-purple { color: #8b5cf6; background: #f1ebff; }
+.tone-teal { color: #0f9b8e; background: #e6f7f4; }
+.tone-pink { color: #d9468e; background: #fff0f7; }
+.tone-orange { color: #e27826; background: #fff2e7; }
+
+/* ========== DARK MODE (HyperCom Calm Dark Navy #14141f / #1e1e2d) ========== */
+html[data-theme="dark"] {
+    --admin-ink: #e6e6f0;
+    --admin-muted: #9a9ab5;
+    --admin-border: #383850;
+    --admin-canvas: #14141f;
+    --admin-surface: #1e1e2d;
+}
+
+html[data-theme="dark"] body {
+    background: #14141f !important;
+    background-image: none !important;
+    color: #e6e6f0 !important;
+}
+
+html[data-theme="dark"] .main-content {
+    background: #14141f !important;
+}
+
+html[data-theme="dark"] .sidebar {
+    background: #1e1e2d !important;
+    border-right-color: #383850 !important;
+}
+
+html[data-theme="dark"] .sidebar-logo-section,
+html[data-theme="dark"] .sidebar-search-section {
+    background: #1e1e2d !important;
+    border-bottom-color: #383850 !important;
+}
+
+html[data-theme="dark"] .sidebar-search-box input {
+    background: #181825 !important;
+    border-color: #383850 !important;
+    color: #e6e6f0 !important;
+}
+
+html[data-theme="dark"] .sidebar-nav-link {
+    color: #9a9ab5 !important;
+}
+
+html[data-theme="dark"] .sidebar-nav-link:hover {
+    background: rgba(255, 255, 255, 0.07) !important;
+    color: #e6e6f0 !important;
+}
+
+html[data-theme="dark"] .sidebar-nav-link.active {
+    background: var(--primary) !important;
+    color: #ffffff !important;
+}
+
+html[data-theme="dark"] .top-header {
+    background: rgba(22, 26, 40, 0.94) !important;
+    border-bottom-color: #292e40 !important;
+}
+
+html[data-theme="dark"] .page-content :where(.stat-card, .table-card, .card, .content-card, .filter-section, .filter-card, .modern-card, .settings-card, .info-card, .chart-card, .range-panel, .dash-panel, .ff-card, .dashboard-today-card, .dashboard-period-filter):not(.modal-content):not(.profile-dropdown-menu) {
+    background: #1e1e2d !important;
+    backdrop-filter: none !important;
+    border-color: #383850 !important;
+    color: #e6e6f0 !important;
+}
+
+html[data-theme="dark"] .dashboard-title,
+html[data-theme="dark"] .dashboard-today-copy strong,
+html[data-theme="dark"] .dashboard-kpi-value,
+html[data-theme="dark"] .card-title {
+    color: #edf0f8 !important;
+}
+
+html[data-theme="dark"] .table thead th,
+html[data-theme="dark"] .ops-table th {
+    background: #23233a !important;
+    border-color: #383850 !important;
+    color: #b9b9d0 !important;
+}
+
+html[data-theme="dark"] .table tbody td,
+html[data-theme="dark"] .ops-table td {
+    border-color: #383850 !important;
+    color: #e6e6f0 !important;
+}
+
+html[data-theme="dark"] .dashboard-status-track {
+    background: #303044;
+}
+
+@media (max-width: 1199.98px) {
+    .dashboard-kpi-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 1024px) {
+    .top-header { left: 0 !important; }
+    .main-content { margin-left: 0 !important; width: 100% !important; }
+}
+
+@media (max-width: 767.98px) {
+    .dashboard-today-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .dashboard-kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+
+/* ==========================================================================
+   Playwright Visual Audit Polish: Topbar, Forms, Modals/Popups & Dark Mode
+   ========================================================================== */
+
+/* Prevent topbar title premature truncation & keep status pill single-line */
+.top-header {
+    gap: 12px !important;
+    padding: 0 20px !important;
+}
+.header-left {
+    flex: 1 1 auto !important;
+    gap: 10px !important;
+    min-width: 240px !important;
+}
+.header-title-block {
+    min-width: 140px !important;
+}
+.header-page-title {
+    font-size: 16.5px !important;
+}
+.header-pill-badge {
+    white-space: nowrap !important;
+    padding: 4px 10px !important;
+    font-size: 11px !important;
+    flex-shrink: 0 !important;
+}
+.header-center {
+    flex: 0 1 280px !important;
+    max-width: 280px !important;
+}
+.header-right {
+    gap: 10px !important;
+    flex-shrink: 0 !important;
+}
+
+/* Unify legacy purple/gradient buttons across all blades (e.g. Payouts) */
+.btn-primary,
+.btn-gradient,
+.page-content button.btn-primary,
+.page-content a.btn-primary {
+    background: var(--primary) !important;
+    background-image: none !important;
+    border-color: var(--primary) !important;
+    color: #ffffff !important;
+}
+.btn-primary:hover,
+.btn-gradient:hover,
+.page-content button.btn-primary:hover,
+.page-content a.btn-primary:hover {
+    background: var(--primary-dark) !important;
+    border-color: var(--primary-dark) !important;
+    color: #ffffff !important;
+}
+
+/* Form controls polish across all create/edit/settings blades */
+select[multiple].form-control,
+select[multiple].form-select {
+    min-height: 118px !important;
+    padding: 6px 8px !important;
+    border-radius: 8px !important;
+}
+select[multiple].form-control option,
+select[multiple].form-select option {
+    padding: 4px 8px;
+    border-radius: 5px;
+    margin-bottom: 2px;
+}
+input[type="file"].form-control {
+    padding: 6px 10px !important;
+    line-height: 1.6 !important;
+}
+.input-group > .btn {
+    min-height: 40px !important;
+}
+
+/* Modals & Popups crisp HyperCom styling */
+.modal-content {
+    border: 1px solid var(--admin-border) !important;
+    border-radius: 14px !important;
+    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.18) !important;
+    background: #ffffff !important;
+}
+.modal-header {
+    padding: 16px 20px !important;
+    border-bottom: 1px solid #edf0f5 !important;
+    background: #ffffff !important;
+}
+.modal-footer {
+    padding: 12px 20px !important;
+    border-top: 1px solid #edf0f5 !important;
+    background: #fbfcfe !important;
+}
+.profile-dropdown-menu,
+.dropdown-menu {
+    border: 1px solid var(--admin-border) !important;
+    border-radius: 12px !important;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12) !important;
+    background: #ffffff !important;
+}
+
+/* Complete Dark Mode Polish for Topbar, Profile Pill, Buttons & Modals */
+html[data-theme="dark"] .top-header .header-search-wrapper input {
+    background: #181825 !important;
+    border-color: #383850 !important;
+    color: #e6e6f0 !important;
+}
+html[data-theme="dark"] .top-header .header-icon-btn,
+html[data-theme="dark"] .top-header .menu-toggle,
+html[data-theme="dark"] .top-header .user-profile-wrapper,
+html[data-theme="dark"] .top-header .sf-language-switcher summary,
+html[data-theme="dark"] .top-header .btn-outline-warning {
+    background: #1e1e2d !important;
+    border-color: #383850 !important;
+    color: #e6e6f0 !important;
+}
+html[data-theme="dark"] .top-header .user-profile-wrapper .user-name,
+html[data-theme="dark"] .top-header .header-left a,
+html[data-theme="dark"] .top-header .header-left button {
+    color: #e6e6f0 !important;
+}
+html[data-theme="dark"] .top-header .user-profile-wrapper .user-role {
+    color: #9a9ab5 !important;
+}
+html[data-theme="dark"] .top-header .header-pill-badge {
+    background: rgba(16, 185, 129, 0.16) !important;
+    border-color: rgba(16, 185, 129, 0.32) !important;
+    color: #56d6a3 !important;
+}
+html[data-theme="dark"] .btn-outline-primary {
+    background: #1a2032 !important;
+    border-color: #3c4b78 !important;
+    color: #b9c9ff !important;
+}
+html[data-theme="dark"] .btn-outline-primary:hover {
+    background: var(--primary) !important;
+    border-color: var(--primary) !important;
+    color: #ffffff !important;
+}
+html[data-theme="dark"] .chart-type-pill:not(.active) {
+    background: #181825 !important;
+    border-color: #383850 !important;
+    color: #c2c2d9 !important;
+}
+html[data-theme="dark"] .modal-content,
+html[data-theme="dark"] .profile-dropdown-menu,
+html[data-theme="dark"] .dropdown-menu {
+    background: #1e1e2d !important;
+    border-color: #383850 !important;
+    color: #e6e6f0 !important;
+}
+html[data-theme="dark"] .modal-header,
+html[data-theme="dark"] .modal-footer {
+    background: #181825 !important;
+    border-color: #383850 !important;
+    color: #e6e6f0 !important;
+}
+html[data-theme="dark"] .modal-title,
+html[data-theme="dark"] .modal-header .btn-close {
+    color: #edf0f8 !important;
+}
+html[data-theme="dark"] .modal-header .btn-close {
+    filter: invert(1) grayscale(100%) brightness(200%);
+}
+html[data-theme="dark"] .form-control,
+html[data-theme="dark"] .form-select,
+html[data-theme="dark"] .input-group-text {
+    background-color: #181825 !important;
+    border-color: #383850 !important;
+    color: #e6e6f0 !important;
+}
+
+
+/* ==========================================================================
+   Deep Spacing, Alignment, Buttons & Tags Polish
+   ========================================================================== */
+
+/* Fix search placeholder overlap with Ctrl+K badge */
+.header-search-wrapper input {
+    padding-right: 78px !important;
+    text-overflow: ellipsis;
+}
+.header-search-wrapper .search-shortcut {
+    right: 10px !important;
+    font-size: 10px !important;
+    padding: 2px 6px !important;
+    white-space: nowrap !important;
+}
+
+/* Give topbar page title full breathing room (zero premature truncation) */
+.header-left {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    gap: 10px !important;
+}
+.header-title-block {
+    flex: 0 1 auto !important;
+    min-width: 0 !important;
+}
+.header-pill-badge {
+    display: inline-flex !important;
+    align-items: center !important;
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+    padding: 4px 9px !important;
+    font-size: 11px !important;
+    line-height: 1.2 !important;
+}
+@media (max-width: 1520px) {
+    .header-pill-badge {
+        display: none !important;
+    }
+    .header-center {
+        flex: 0 1 220px !important;
+        max-width: 220px !important;
+    }
+}
+
+/* Unified Button & Tag/Badge Alignment Across All Blades */
+.btn,
+button.btn,
+a.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    line-height: 1.3;
+    vertical-align: middle;
+}
+.btn i,
+.btn svg {
+    flex-shrink: 0;
+    line-height: 1;
+}
+.badge,
+.status-badge,
+.ff-soft-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    line-height: 1.25;
+    vertical-align: middle;
+    white-space: nowrap;
+}
+.form-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 24px;
+}
+.form-check .form-check-input {
+    margin-top: 0 !important;
+    flex-shrink: 0;
+}
+.form-check .form-check-label {
+    margin-bottom: 0 !important;
+}

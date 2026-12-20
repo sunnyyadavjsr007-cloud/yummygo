@@ -1,0 +1,1186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HyperDash — Service Booking Mobile UI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --accent: #7c3aed;
+      --accent-dark: #5b21b6;
+      --accent-soft: #f5f3ff;
+      --accent-border: #ddd6fe;
+      --green: #059669;
+      --green-soft: #ecfdf5;
+      --amber: #d97706;
+      --red: #dc2626;
+      --ink: #0f172a;
+      --slate: #334155;
+      --muted: #64748b;
+      --line: #f1f5f9;
+      --border: #e2e8f0;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: 'Poppins', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(160deg, #f8fafc 0%, #f1f5f9 55%, #eef2ff 100%);
+      color: var(--ink);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px 12px 44px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Clean Top Screen Switcher */
+    .switcher {
+      width: 100%;
+      max-width: 780px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .switcher-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--ink);
+    }
+    .switcher-badge {
+      background: var(--accent);
+      color: #fff;
+      font-size: 9.5px;
+      font-weight: 800;
+      padding: 2px 9px;
+      border-radius: 999px;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+    }
+    .step-pills { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+    .step-pill {
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: #475569;
+      font: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 6px 13px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all .16s ease;
+    }
+    .step-pill:hover { border-color: #c4b5fd; color: var(--accent); }
+    .step-pill.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      box-shadow: 0 6px 16px rgba(124, 58, 237, 0.28);
+    }
+
+    /* Phone Shell */
+    .phone {
+      width: 390px;
+      max-width: 100%;
+      height: 832px;
+      background: #ffffff;
+      border-radius: 44px;
+      border: 10px solid #0f172a;
+      box-shadow: 0 32px 72px rgba(15, 23, 42, 0.2), 0 0 0 1px rgba(255,255,255,0.6) inset;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .status-bar {
+      height: 28px;
+      padding: 0 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      flex-shrink: 0;
+      z-index: 30;
+    }
+    .status-bar.purple { background: #6b21a8; color: #fff; }
+    .status-bar.light { background: #ffffff; color: var(--ink); }
+    .status-bar.overlay {
+      position: absolute; top: 0; left: 0; right: 0;
+      background: transparent; color: #fff;
+      text-shadow: 0 1px 4px rgba(0,0,0,0.45);
+    }
+    .notch { width: 84px; height: 18px; background: #0f172a; border-radius: 999px; }
+
+    .phone-body {
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: hidden;
+      background: #ffffff;
+      scrollbar-width: none;
+    }
+    .phone-body::-webkit-scrollbar { display: none; }
+
+    .screen { display: none; min-height: 100%; padding-bottom: 104px; animation: fadeIn .18s ease-out; }
+    .screen.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+    /* ==================== HYPERCOM HOME HEADER ==================== */
+    .hc-header {
+      background: linear-gradient(180deg, #7c3aed 0%, #6d28d9 100%);
+      color: #fff;
+    }
+    .hc-service-strip {
+      background: rgba(0, 0, 0, 0.16);
+      padding: 4px 8px 0;
+      display: flex;
+      align-items: flex-end;
+      gap: 2px;
+    }
+    .hc-svc-tab {
+      flex: 1;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 700;
+      color: rgba(255,255,255,0.78);
+      border-radius: 13px 13px 0 0;
+    }
+    .hc-svc-tab.active { background: #7c3aed; color: #fff; font-weight: 800; }
+
+    .hc-loc-row {
+      padding: 10px 14px 8px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .circle-glass {
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.18);
+      border: 1px solid rgba(255,255,255,0.28);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      color: #fff;
+      cursor: pointer;
+    }
+    .hc-search-wrap { padding: 2px 14px 13px; }
+    .hc-search {
+      height: 41px;
+      border-radius: 999px;
+      background: #ffffff;
+      padding: 0 14px;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12);
+    }
+    .hc-search input {
+      border: none;
+      background: transparent;
+      flex: 1;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--ink);
+      outline: none;
+    }
+
+    /* Inner Screen Glass Top Bar */
+    .sub-header {
+      position: sticky;
+      top: 0;
+      z-index: 25;
+      background: rgba(255,255,255,0.92);
+      backdrop-filter: blur(18px);
+      border-bottom: 1px solid var(--line);
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .back-circle {
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      color: var(--ink);
+      flex-shrink: 0;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.05);
+    }
+    .sub-title { font-size: 14.5px; font-weight: 800; line-height: 1.2; color: var(--ink); }
+    .sub-sub { font-size: 10.5px; color: var(--muted); font-weight: 500; }
+
+    /* Hero Promo Card with Real Photo */
+    .hero-card {
+      margin: 14px 14px 0;
+      height: 152px;
+      border-radius: 22px;
+      overflow: hidden;
+      position: relative;
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.12);
+      cursor: pointer;
+    }
+    .hero-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .hero-scrim {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(95deg, rgba(15, 23, 42, 0.88) 0%, rgba(91, 33, 182, 0.68) 55%, rgba(15, 23, 42, 0.18) 100%);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      color: #fff;
+    }
+    .hero-chip {
+      align-self: flex-start;
+      background: rgba(255,255,255,0.2);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255,255,255,0.28);
+      font-size: 9.5px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      letter-spacing: 0.4px;
+    }
+
+    /* Trust Bar */
+    .trust-strip {
+      margin: 12px 14px 0;
+      background: #f8fafc;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 8px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--slate);
+    }
+    .trust-item { display: flex; align-items: center; gap: 4px; }
+
+    /* Section Headings */
+    .sec-head {
+      padding: 18px 14px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .sec-head h3 { font-size: 14.5px; font-weight: 800; letter-spacing: -0.2px; }
+    .sec-link { font-size: 11px; font-weight: 700; color: var(--accent); cursor: pointer; }
+
+    /* 4-Column Category Grid */
+    .cat-grid {
+      padding: 0 14px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+    .cat-tile {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      text-align: center;
+      cursor: pointer;
+    }
+    .cat-box {
+      width: 100%;
+      aspect-ratio: 1;
+      border-radius: 18px;
+      background: #f8fafc;
+      border: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--accent);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
+      transition: transform .15s, border-color .15s;
+    }
+    .cat-tile:hover .cat-box { border-color: var(--accent-border); background: var(--accent-soft); }
+    .cat-tile span { font-size: 10.5px; font-weight: 600; color: var(--slate); line-height: 1.15; }
+
+    /* Professional Photo Service Cards */
+    .svc-list { padding: 0 14px; display: flex; flex-direction: column; gap: 12px; }
+    .svc-card {
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 11px;
+      background: #ffffff;
+      display: flex;
+      gap: 12px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+      cursor: pointer;
+      transition: transform .15s, box-shadow .15s;
+    }
+    .svc-card:hover { transform: translateY(-1px); box-shadow: 0 8px 22px rgba(15, 23, 42, 0.08); }
+    .svc-thumb {
+      width: 92px;
+      height: 92px;
+      border-radius: 15px;
+      overflow: hidden;
+      flex-shrink: 0;
+      position: relative;
+      background: #f1f5f9;
+    }
+    .svc-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .svc-rate-pill {
+      position: absolute;
+      bottom: 6px;
+      left: 6px;
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(6px);
+      color: #fff;
+      font-size: 9.5px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 6px;
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+    }
+    .svc-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .svc-cat-tag { font-size: 9.5px; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: 0.4px; }
+    .svc-title { font-size: 13px; font-weight: 700; color: var(--ink); line-height: 1.25; margin-top: 2px; }
+    .svc-sub { font-size: 10.5px; color: var(--muted); margin-top: 3px; font-weight: 500; }
+    .svc-bottom {
+      margin-top: auto;
+      padding-top: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .price-b { font-size: 14.5px; font-weight: 800; color: var(--ink); }
+    .price-s { font-size: 10.5px; color: #94a3b8; text-decoration: line-through; margin-left: 4px; }
+    .book-pill {
+      border: none;
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid var(--accent-border);
+      font: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 5px 13px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+
+    /* Detail Cover */
+    .detail-cover { position: relative; width: 100%; height: 220px; background: #0f172a; }
+    .detail-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .detail-cover::after {
+      content: ''; position: absolute; inset: 0;
+      background: linear-gradient(180deg, rgba(15,23,42,0.45) 0%, transparent 45%, rgba(15,23,42,0.55) 100%);
+    }
+    .cover-nav {
+      position: absolute; top: 36px; left: 14px; right: 14px; z-index: 5;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .cover-btn {
+      width: 34px; height: 34px; border-radius: 999px; border: none;
+      background: rgba(255,255,255,0.92); color: var(--ink);
+      display: flex; align-items: center; justify-content: center; cursor: pointer;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.18);
+    }
+    .detail-sheet {
+      position: relative; margin-top: -20px; background: #fff;
+      border-radius: 24px 24px 0 0; padding: 18px 16px 8px;
+    }
+
+    /* Clean Cards */
+    .m-card {
+      margin: 12px 14px 0;
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 14px;
+      background: #ffffff;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.035);
+    }
+    .m-label {
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: #94a3b8;
+      margin-bottom: 9px;
+    }
+
+    .metric-bar {
+      margin-top: 12px;
+      border: 1px solid var(--line);
+      background: #f8fafc;
+      border-radius: 16px;
+      padding: 11px 10px;
+      display: grid;
+      grid-template-columns: 1fr 1px 1fr 1px 1fr;
+      align-items: center;
+      text-align: center;
+    }
+    .metric-div { height: 24px; background: var(--border); }
+
+    .opt-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 11px 12px;
+      border-radius: 14px;
+      border: 1.2px solid var(--border);
+      margin-bottom: 8px;
+      cursor: pointer;
+      transition: all .15s;
+    }
+    .opt-row:last-child { margin-bottom: 0; }
+    .opt-row.on { border-color: var(--accent); background: var(--accent-soft); }
+
+    /* Date & Slot Grid */
+    .date-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .d-pill {
+      border: 1.2px solid var(--border);
+      border-radius: 14px;
+      padding: 9px 4px;
+      text-align: center;
+      cursor: pointer;
+      background: #fff;
+    }
+    .d-pill.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+    .slot-wrap { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+    .t-pill {
+      border: 1.2px solid var(--border);
+      border-radius: 12px;
+      padding: 9px 4px;
+      text-align: center;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      background: #fff;
+      color: var(--slate);
+    }
+    .t-pill.on { border-color: var(--accent); background: var(--accent); color: #fff; }
+
+    /* Bill Rows */
+    .b-row { display: flex; justify-content: space-between; font-size: 12px; color: #475569; margin-bottom: 7px; }
+    .b-tot {
+      display: flex; justify-content: space-between;
+      font-size: 15px; font-weight: 800; color: var(--ink);
+      border-top: 1px dashed var(--border); padding-top: 10px; margin-top: 8px;
+    }
+
+    /* OTP & Timeline */
+    .otp-card {
+      margin: 12px 14px 0;
+      border-radius: 18px;
+      padding: 13px 14px;
+      background: linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%);
+      border: 1px solid var(--accent-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .otp-digits { display: flex; gap: 5px; }
+    .otp-digits span {
+      width: 28px; height: 34px; border-radius: 10px;
+      background: #fff; border: 1px solid #c4b5fd;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 15px; font-weight: 800; color: var(--accent);
+    }
+
+    .tl { position: relative; padding-left: 24px; margin-top: 12px; }
+    .tl::before { content: ''; position: absolute; left: 6px; top: 5px; bottom: 5px; width: 2px; background: #e2e8f0; }
+    .tl-row { position: relative; padding-bottom: 14px; }
+    .tl-row:last-child { padding-bottom: 0; }
+    .tl-dot {
+      position: absolute; left: -23px; top: 3px; width: 12px; height: 12px;
+      border-radius: 999px; background: #cbd5e1; border: 2px solid #fff;
+    }
+    .tl-row.done .tl-dot { background: var(--green); box-shadow: 0 0 0 2px #bbf7d0; }
+    .tl-row.now .tl-dot { background: var(--accent); box-shadow: 0 0 0 4px #ddd6fe; }
+
+    /* Sticky Bottom Action Bar */
+    .sticky-cta {
+      position: absolute;
+      left: 12px; right: 12px; bottom: 14px;
+      z-index: 35;
+      background: rgba(255,255,255,0.95);
+      backdrop-filter: blur(18px);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+    }
+    .cta-btn {
+      border: none;
+      background: linear-gradient(135deg, #7c3aed, #6d28d9);
+      color: #fff;
+      font: inherit;
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 11px 20px;
+      border-radius: 13px;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(124, 58, 237, 0.32);
+    }
+
+    /* Floating Glass Bottom Nav Pill */
+    .glass-nav {
+      position: absolute;
+      left: 12px; right: 12px; bottom: 10px;
+      z-index: 35;
+      height: 60px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.9);
+      backdrop-filter: blur(22px);
+      border: 1px solid rgba(226, 232, 240, 0.9);
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.14), inset 0 1px 0 #fff;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      padding: 4px 6px;
+    }
+    .g-tab {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 2px; font-size: 10px; font-weight: 600; color: #94a3b8; cursor: pointer;
+    }
+    .g-tab .ic { width: 42px; height: 26px; border-radius: 999px; display: flex; align-items: center; justify-content: center; }
+    .g-tab.active { color: var(--accent); font-weight: 700; }
+    .g-tab.active .ic { background: rgba(124, 58, 237, 0.13); border: 1px solid rgba(124, 58, 237, 0.22); }
+
+    /* App-Shell Confirm Dialog */
+    .phone-modal {
+      position: absolute; inset: 0; z-index: 60;
+      background: rgba(15, 23, 42, 0.48); backdrop-filter: blur(4px);
+      display: none; align-items: center; justify-content: center; padding: 18px;
+    }
+    .phone-modal.open { display: flex; }
+    .pm-box {
+      width: 100%; background: #fff; border-radius: 24px; padding: 22px; text-align: center;
+      box-shadow: 0 22px 50px rgba(15,23,42,0.24);
+    }
+  </style>
+</head>
+<body>
+
+  <div class="switcher">
+    <div class="switcher-head">
+      <span>HyperDash Service Booking</span>
+      <span class="switcher-badge">Mobile App UI</span>
+    </div>
+    <div class="step-pills">
+      <button class="step-pill active" onclick="showScreen(1)">1. Services Home</button>
+      <button class="step-pill" onclick="showScreen(2)">2. Details &amp; Add-ons</button>
+      <button class="step-pill" onclick="showScreen(3)">3. Schedule</button>
+      <button class="step-pill" onclick="showScreen(4)">4. Checkout</button>
+      <button class="step-pill" onclick="showScreen(5)">5. Live Tracking</button>
+      <button class="step-pill" onclick="showScreen(6)">6. My Bookings</button>
+    </div>
+  </div>
+
+  <div class="phone">
+    <div class="status-bar purple" id="statusBar">
+      <span>9:41</span>
+      <div class="notch"></div>
+      <span>5G 100%</span>
+    </div>
+
+    <div class="phone-body" id="phoneBody">
+
+      <!-- ==================== 1. SERVICES HOME ==================== -->
+      <div class="screen active" id="s1">
+        <div class="hc-header">
+          <div class="hc-service-strip">
+            <div class="hc-svc-tab">Express</div>
+            <div class="hc-svc-tab">Food</div>
+            <div class="hc-svc-tab">RideGo</div>
+            <div class="hc-svc-tab active">Services</div>
+          </div>
+
+          <div class="hc-loc-row">
+            <div class="circle-glass">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5A2.5 2.5 0 1 1 12 6a2.5 2.5 0 0 1 0 5.5z"/></svg>
+            </div>
+            <div style="flex:1;min-width:0;">
+              <div style="display:flex;align-items:center;gap:6px;">
+                <span style="font-size:10px;opacity:0.9;font-weight:500;">Service at</span>
+                <span style="background:rgba(255,255,255,0.2);border:1px solid rgba(255,255,255,0.28);font-size:9px;font-weight:700;padding:1px 7px;border-radius:999px;">At Home</span>
+              </div>
+              <div style="font-size:14px;font-weight:800;line-height:1.15;">Home ▾</div>
+              <div style="font-size:10px;opacity:0.84;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Flat 402, Indiranagar, Bengaluru</div>
+            </div>
+            <div class="circle-glass" onclick="showScreen(6)" title="My Bookings">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h5"/></svg>
+            </div>
+          </div>
+
+          <div class="hc-search-wrap">
+            <div class="hc-search">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7c3aed" stroke-width="2.4"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+              <input type="text" placeholder="Search AC service, deep cleaning, plumbing..." />
+            </div>
+          </div>
+        </div>
+
+        <!-- Editorial Photo Promo Banner -->
+        <div class="hero-card" onclick="openService(0)">
+          <img src="https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=800&q=80" alt="AC Service" />
+          <div class="hero-scrim">
+            <span class="hero-chip">SUMMER CARE · FLAT ₹50 OFF</span>
+            <div>
+              <div style="font-size:16.5px;font-weight:800;line-height:1.2;">Foam-Jet AC Service<br/>&amp; Deep Home Care</div>
+              <div style="font-size:10.5px;opacity:0.9;margin-top:3px;">Use code <strong>FIRST50</strong> · 30-day warranty</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Trust Strip -->
+        <div class="trust-strip">
+          <div class="trust-item"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2.4"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><span>30-Day Warranty</span></div>
+          <div class="trust-item"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#7c3aed" stroke-width="2.4"><circle cx="12" cy="12" r="9"/><path d="M9 12l2 2 4-4"/></svg><span>Verified Pros</span></div>
+          <div class="trust-item"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2.4"><path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z"/></svg><span>On-Time Arrival</span></div>
+        </div>
+
+        <!-- Categories -->
+        <div class="sec-head">
+          <h3>Explore Categories</h3>
+          <span class="sec-link">View All ›</span>
+        </div>
+        <div class="cat-grid">
+          <div class="cat-tile" onclick="openService(0)">
+            <div class="cat-box"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="2" y="5" width="20" height="9" rx="2"/><path d="M6 14v4M12 14v5M18 14v4"/></svg></div>
+            <span>AC Care</span>
+          </div>
+          <div class="cat-tile" onclick="openService(1)">
+            <div class="cat-box" style="color:#059669;"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 21h18M7 21V8l5-5 5 5v13"/></svg></div>
+            <span>Cleaning</span>
+          </div>
+          <div class="cat-tile" onclick="openService(2)">
+            <div class="cat-box" style="color:#db2777;"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="8" r="4"/><path d="M5 20c1.5-4 5-6 7-6s5.5 2 7 6"/></svg></div>
+            <span>Salon</span>
+          </div>
+          <div class="cat-tile" onclick="openService(3)">
+            <div class="cat-box" style="color:#ea580c;"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z"/></svg></div>
+            <span>Repairs</span>
+          </div>
+        </div>
+
+        <!-- Most Booked Services -->
+        <div class="sec-head">
+          <h3>Most Booked Services</h3>
+          <span class="sec-link">Top Rated</span>
+        </div>
+        <div class="svc-list" id="svcList"></div>
+      </div>
+
+      <!-- ==================== 2. DETAILS & ADD-ONS ==================== -->
+      <div class="screen" id="s2">
+        <div class="detail-cover">
+          <img id="dImg" src="" alt="" />
+          <div class="cover-nav">
+            <button class="cover-btn" onclick="showScreen(1)">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M15 18l-6-6 6-6"/></svg>
+            </button>
+            <button class="cover-btn" onclick="alert('Service link copied')">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M16 6l-4-4-4 4M12 2v13"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="detail-sheet">
+          <span id="dCat" style="font-size:10px;font-weight:800;color:var(--accent);text-transform:uppercase;letter-spacing:0.5px;">AC CARE</span>
+          <h2 id="dTitle" style="font-size:17.5px;font-weight:800;line-height:1.25;margin-top:2px;">Split AC Foam-Jet Service</h2>
+          <div id="dMeta" style="font-size:11.5px;color:var(--muted);margin-top:3px;">45 mins · Indoor &amp; outdoor unit wash</div>
+
+          <div class="metric-bar">
+            <div><div id="dRate" style="font-size:14.5px;font-weight:800;">★ 4.96</div><div style="font-size:9.5px;color:var(--muted);">Rating</div></div>
+            <div class="metric-div"></div>
+            <div><div id="dRev" style="font-size:14.5px;font-weight:800;">1.2k+</div><div style="font-size:9.5px;color:var(--muted);">Bookings</div></div>
+            <div class="metric-div"></div>
+            <div><div style="font-size:14.5px;font-weight:800;color:var(--green);">30 Days</div><div style="font-size:9.5px;color:var(--muted);">Warranty</div></div>
+          </div>
+        </div>
+
+        <div class="m-card">
+          <div class="m-label">What's Included</div>
+          <div style="display:flex;flex-direction:column;gap:8px;font-size:12px;color:var(--slate);font-weight:500;">
+            <div style="display:flex;gap:8px;align-items:center;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2.6"><path d="M20 6L9 17l-5-5"/></svg><span>Waterproof mess-free service jacket</span></div>
+            <div style="display:flex;gap:8px;align-items:center;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2.6"><path d="M20 6L9 17l-5-5"/></svg><span>High-pressure foam-jet coil &amp; filter clean</span></div>
+            <div style="display:flex;gap:8px;align-items:center;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2.6"><path d="M20 6L9 17l-5-5"/></svg><span>Drain tray flush &amp; cooling performance test</span></div>
+            <div style="display:flex;gap:8px;align-items:center;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2.6"><path d="M20 6L9 17l-5-5"/></svg><span>Post-service cleanup &amp; 30-day warranty</span></div>
+          </div>
+        </div>
+
+        <div class="m-card">
+          <div class="m-label">Recommended Add-ons</div>
+          <div id="dAddons"></div>
+        </div>
+      </div>
+
+      <!-- ==================== 3. SCHEDULE SLOT & ADDRESS ==================== -->
+      <div class="screen" id="s3">
+        <div class="sub-header">
+          <button class="back-circle" onclick="showScreen(2)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M15 18l-6-6 6-6"/></svg>
+          </button>
+          <div>
+            <div class="sub-title">Schedule Appointment</div>
+            <div class="sub-sub">Choose address, date &amp; arrival window</div>
+          </div>
+        </div>
+
+        <div class="m-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <div class="m-label" style="margin:0;">Service Address</div>
+            <span style="font-size:11px;font-weight:700;color:var(--accent);cursor:pointer;">Change</span>
+          </div>
+          <div class="opt-row on" style="margin:0;">
+            <div>
+              <div style="font-size:12.5px;font-weight:700;">Home · Default</div>
+              <div style="font-size:11px;color:var(--muted);margin-top:2px;">Flat 402, Palm Grove Residency, Indiranagar</div>
+            </div>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7c3aed" stroke-width="2.6"><path d="M20 6L9 17l-5-5"/></svg>
+          </div>
+        </div>
+
+        <div class="m-card">
+          <div class="m-label">Select Date</div>
+          <div class="date-strip" id="mDates"></div>
+
+          <div class="m-label" style="margin-top:15px;">Available Arrival Slots</div>
+          <div class="slot-wrap" id="mSlots"></div>
+        </div>
+
+        <div class="m-card">
+          <div class="m-label">Instructions for Professional</div>
+          <textarea rows="2" placeholder="Gate code, ladder needed, call on arrival..." style="width:100%;border:1.2px solid var(--border);border-radius:12px;padding:9px 11px;font:inherit;font-size:11.5px;background:#f8fafc;outline:none;"></textarea>
+        </div>
+      </div>
+
+      <!-- ==================== 4. CHECKOUT & PAYMENT ==================== -->
+      <div class="screen" id="s4">
+        <div class="sub-header">
+          <button class="back-circle" onclick="showScreen(3)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M15 18l-6-6 6-6"/></svg>
+          </button>
+          <div>
+            <div class="sub-title">Review &amp; Payment</div>
+            <div class="sub-sub" id="chkSlotSub">Today, 27 Nov · 11:00 AM</div>
+          </div>
+        </div>
+
+        <div class="m-card" style="display:flex;gap:11px;align-items:center;">
+          <img id="cThumb" src="" alt="" style="width:62px;height:62px;border-radius:13px;object-fit:cover;flex-shrink:0;" />
+          <div style="min-width:0;flex:1;">
+            <div id="cTitle" style="font-size:13px;font-weight:700;line-height:1.25;">Split AC Foam-Jet Service</div>
+            <div id="cSlot" style="font-size:11px;color:var(--muted);margin-top:3px;">Today, 27 Nov · 11:00 AM</div>
+          </div>
+          <button onclick="showScreen(3)" style="border:none;background:none;font:inherit;font-size:11px;font-weight:700;color:var(--accent);cursor:pointer;">Edit</button>
+        </div>
+
+        <div class="m-card">
+          <div class="m-label">Coupon &amp; Offers</div>
+          <div style="display:flex;gap:8px;">
+            <input id="mCoupon" value="FIRST50" style="flex:1;border:1.2px solid var(--border);border-radius:12px;padding:8px 12px;font:inherit;font-size:12px;font-weight:700;background:#f8fafc;" />
+            <button onclick="applyCoupon()" style="border:1px solid var(--accent-border);background:var(--accent-soft);color:var(--accent);font:inherit;font-size:11.5px;font-weight:700;padding:0 15px;border-radius:12px;cursor:pointer;">Apply</button>
+          </div>
+          <div id="mCouponMsg" style="font-size:10.5px;font-weight:600;color:var(--green);margin-top:6px;"></div>
+        </div>
+
+        <div class="m-card">
+          <div class="m-label">Payment Method</div>
+          <div id="mPayList">
+            <div class="opt-row on" onclick="pickPay(this)">
+              <div><div style="font-size:12.5px;font-weight:700;">UPI (GPay / PhonePe)</div><div style="font-size:10.5px;color:var(--muted);">Instant confirmation · ₹0 fee</div></div>
+              <strong style="color:var(--accent);">●</strong>
+            </div>
+            <div class="opt-row" onclick="pickPay(this)">
+              <div><div style="font-size:12.5px;font-weight:700;">Pay After Service</div><div style="font-size:10.5px;color:var(--muted);">Cash or UPI after completion</div></div>
+              <strong style="color:#cbd5e1;">○</strong>
+            </div>
+            <div class="opt-row" onclick="pickPay(this)">
+              <div><div style="font-size:12.5px;font-weight:700;">HyperDash Wallet</div><div style="font-size:10.5px;color:var(--muted);">Available balance: ₹1,250</div></div>
+              <strong style="color:#cbd5e1;">○</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="m-card">
+          <div class="m-label">Bill Summary</div>
+          <div class="b-row"><span id="bSvc">Service</span><strong id="bBase">₹599</strong></div>
+          <div class="b-row"><span>Add-ons</span><strong id="bAdd">₹0</strong></div>
+          <div class="b-row"><span>Visiting &amp; Safety Fee</span><strong style="color:var(--green);">FREE</strong></div>
+          <div class="b-row" id="bDiscRow" style="display:none;color:var(--green);"><span>Coupon FIRST50</span><strong>-₹50</strong></div>
+          <div class="b-tot"><span>To Pay</span><span style="color:var(--accent);" id="bTot">₹599</span></div>
+        </div>
+      </div>
+
+      <!-- ==================== 5. CONFIRMED & LIVE TRACKING ==================== -->
+      <div class="screen" id="s5">
+        <div class="sub-header">
+          <button class="back-circle" onclick="showScreen(6)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M15 18l-6-6 6-6"/></svg>
+          </button>
+          <div style="flex:1;">
+            <div class="sub-title">Booking #SRV-849201</div>
+            <div class="sub-sub" id="tSub">Today, 27 Nov · 11:00 AM</div>
+          </div>
+          <button onclick="nextStage()" style="border:1px solid var(--accent-border);background:var(--accent-soft);color:var(--accent);font:inherit;font-size:10px;font-weight:700;padding:5px 10px;border-radius:999px;cursor:pointer;">Next Stage ▶</button>
+        </div>
+
+        <div class="otp-card">
+          <div>
+            <div style="font-size:10px;font-weight:800;color:var(--accent);letter-spacing:0.4px;">START-WORK OTP</div>
+            <div style="font-size:11px;color:#475569;margin-top:2px;">Share with pro on arrival</div>
+          </div>
+          <div class="otp-digits"><span>4</span><span>8</span><span>2</span><span>9</span></div>
+        </div>
+
+        <div class="m-card">
+          <div class="m-label">Assigned Professional</div>
+          <div style="display:flex;align-items:center;gap:11px;">
+            <div style="width:44px;height:44px;border-radius:14px;background:linear-gradient(135deg,#7c3aed,#6d28d9);color:#fff;font-weight:800;font-size:15px;display:flex;align-items:center;justify-content:center;">RK</div>
+            <div style="flex:1;min-width:0;">
+              <div style="font-size:13.5px;font-weight:700;">Rajesh Kumar</div>
+              <div style="font-size:10.5px;color:var(--muted);">★ 4.96 · 640+ jobs · Background Verified</div>
+            </div>
+            <button onclick="alert('Calling Rajesh Kumar...')" class="back-circle" style="border-color:var(--accent-border);background:var(--accent-soft);color:var(--accent);">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+            </button>
+            <button onclick="alert('Opening live chat...')" class="back-circle">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="m-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <div class="m-label" style="margin:0;">Live Service Progress</div>
+            <span id="stageBadge" style="background:var(--green-soft);color:var(--green);font-size:9.5px;font-weight:800;padding:2px 8px;border-radius:999px;">PRO ASSIGNED</span>
+          </div>
+          <div class="tl" id="mTimeline"></div>
+        </div>
+
+        <div class="m-card" style="display:flex;gap:8px;">
+          <button onclick="showScreen(3)" style="flex:1;border:1px solid var(--border);background:#f8fafc;color:var(--ink);font:inherit;font-size:11.5px;font-weight:700;padding:10px;border-radius:13px;cursor:pointer;">Reschedule</button>
+          <button onclick="openCancel()" style="flex:1;border:1px solid #fecaca;background:#fef2f2;color:var(--red);font:inherit;font-size:11.5px;font-weight:700;padding:10px;border-radius:13px;cursor:pointer;">Cancel Booking</button>
+        </div>
+      </div>
+
+      <!-- ==================== 6. MY BOOKINGS ==================== -->
+      <div class="screen" id="s6">
+        <div class="sub-header">
+          <button class="back-circle" onclick="showScreen(1)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M15 18l-6-6 6-6"/></svg>
+          </button>
+          <div>
+            <div class="sub-title">My Bookings</div>
+            <div class="sub-sub">Upcoming &amp; past home services</div>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:6px;padding:12px 14px 4px;">
+          <span style="background:var(--accent);color:#fff;font-size:11px;font-weight:700;padding:6px 13px;border-radius:999px;">Upcoming (1)</span>
+          <span style="background:#f1f5f9;color:#475569;font-size:11px;font-weight:600;padding:6px 13px;border-radius:999px;">Completed (1)</span>
+        </div>
+
+        <div class="m-card">
+          <div style="display:flex;gap:11px;">
+            <img id="mbImg" src="" alt="" style="width:60px;height:60px;border-radius:14px;object-fit:cover;flex-shrink:0;" />
+            <div style="flex:1;min-width:0;">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span style="background:var(--accent-soft);color:var(--accent);font-size:9.5px;font-weight:800;padding:2px 8px;border-radius:999px;">UPCOMING</span>
+                <strong id="mbPrice" style="font-size:13px;">₹599</strong>
+              </div>
+              <div id="mbName" style="font-size:13.5px;font-weight:700;margin-top:4px;">Split AC Foam-Jet Service</div>
+              <div id="mbSlot" style="font-size:10.5px;color:var(--muted);margin-top:2px;">Today, 27 Nov · 11:00 AM</div>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:12px;">
+            <button class="cta-btn" style="flex:1;padding:9px;font-size:11.5px;" onclick="showScreen(5)">Track Live</button>
+            <button onclick="openCancel()" style="border:1px solid #fecaca;background:#fef2f2;color:var(--red);font:inherit;font-size:11.5px;font-weight:700;padding:9px 14px;border-radius:13px;cursor:pointer;">Cancel</button>
+          </div>
+        </div>
+
+        <div class="m-card">
+          <div style="display:flex;gap:11px;align-items:center;">
+            <img src="https://images.unsplash.com/photo-1581578731548-c64695cc6952?auto=format&fit=crop&w=300&q=80" alt="" style="width:56px;height:56px;border-radius:14px;object-fit:cover;flex-shrink:0;" />
+            <div style="flex:1;min-width:0;">
+              <span style="background:var(--green-soft);color:var(--green);font-size:9.5px;font-weight:800;padding:2px 8px;border-radius:999px;">COMPLETED</span>
+              <div style="font-size:13.5px;font-weight:700;margin-top:3px;">Full Home Deep Cleaning</div>
+              <div style="font-size:10.5px;color:var(--muted);">14 Nov · Paid ₹1,499 · ★ 5.0</div>
+            </div>
+            <button onclick="openService(1)" class="book-pill">Rebook</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Sticky Bottom CTA (Steps 2, 3, 4) -->
+    <div class="sticky-cta" id="stickyCta" style="display:none;">
+      <div>
+        <div style="font-size:10px;font-weight:600;color:var(--muted);" id="ctaSub">Estimated Total</div>
+        <div style="font-size:16px;font-weight:800;color:var(--ink);" id="ctaPrice">₹599</div>
+      </div>
+      <button class="cta-btn" id="ctaBtn" onclick="nextStep()">Select Slot →</button>
+    </div>
+
+    <!-- Floating Glass Bottom Nav (Steps 1 & 6) -->
+    <nav class="glass-nav" id="glassNav">
+      <div class="g-tab active" id="navHome" onclick="showScreen(1)">
+        <span class="ic"><svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg></span>
+        <span>Services</span>
+      </div>
+      <div class="g-tab" onclick="showScreen(2)">
+        <span class="ic"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span>
+        <span>Packages</span>
+      </div>
+      <div class="g-tab" id="navBookings" onclick="showScreen(6)">
+        <span class="ic"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h5"/></svg></span>
+        <span>Bookings</span>
+      </div>
+      <div class="g-tab" onclick="showScreen(5)">
+        <span class="ic"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+        <span>Track</span>
+      </div>
+    </nav>
+
+    <!-- App-Shell Cancel Dialog -->
+    <div class="phone-modal" id="cancelModal" onclick="if(event.target===this)closeCancel()">
+      <div class="pm-box">
+        <div style="width:44px;height:44px;border-radius:14px;background:#fee2e2;color:#dc2626;font-size:20px;font-weight:800;display:flex;align-items:center;justify-content:center;margin:0 auto 10px;">!</div>
+        <div style="font-size:15px;font-weight:800;">Cancel Service Booking?</div>
+        <div style="font-size:11.5px;color:var(--muted);margin-top:5px;line-height:1.45;">
+          Free cancellation is available now. Any prepaid amount will be refunded instantly.
+        </div>
+        <div style="display:flex;gap:8px;margin-top:16px;">
+          <button onclick="closeCancel()" style="flex:1;border:1px solid var(--border);background:#f8fafc;font:inherit;font-size:12px;font-weight:700;padding:10px;border-radius:13px;cursor:pointer;">Keep</button>
+          <button onclick="closeCancel();showScreen(1);" style="flex:1;border:none;background:#dc2626;color:#fff;font:inherit;font-size:12px;font-weight:700;padding:10px;border-radius:13px;cursor:pointer;">Cancel</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SVCS = [
+      { id: 0, cat: 'AC Care', name: 'Split AC Foam-Jet Service', dur: '45 mins · 30-day warranty', price: 599, mrp: 899, rating: '4.96', rev: '1.2k+', img: 'https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=600&q=80' },
+      { id: 1, cat: 'Cleaning', name: 'Full Home Deep Cleaning (2 BHK)', dur: '2.5 hrs · Eco-safe machine clean', price: 1499, mrp: 1999, rating: '4.92', rev: '860+', img: 'https://images.unsplash.com/photo-1581578731548-c64695cc6952?auto=format&fit=crop&w=600&q=80' },
+      { id: 2, cat: 'Salon', name: 'Luxury Salon & Spa at Home', dur: '75 mins · Single-use hygiene kit', price: 999, mrp: 1399, rating: '4.98', rev: '980+', img: 'https://images.unsplash.com/photo-1560066984-138dadb4c035?auto=format&fit=crop&w=600&q=80' },
+      { id: 3, cat: 'Repairs', name: 'Electrical & Plumbing Checkup', dur: '40 mins · Certified technician', price: 299, mrp: 449, rating: '4.89', rev: '610+', img: 'https://images.unsplash.com/photo-1621905252507-b35492cc74b4?auto=format&fit=crop&w=600&q=80' },
+    ];
+
+    const ADDONS = [
+      { id: 'a1', name: 'Anti-Rust Coil Protection', sub: 'Prevents gas leaks & corrosion', price: 249 },
+      { id: 'a2', name: 'Drain Pipe High-Pressure Flush', sub: 'Stops indoor water dripping', price: 149 },
+      { id: 'a3', name: 'Antibacterial Air Sanitization', sub: 'Fresh allergen-free cooling', price: 99 },
+    ];
+
+    const STAGES = [
+      { badge: 'CONFIRMED', title: 'Booking Confirmed', desc: 'Slot locked & verified' },
+      { badge: 'PRO ASSIGNED', title: 'Professional Assigned', desc: 'Rajesh Kumar accepted your booking' },
+      { badge: 'ON THE WAY', title: 'Pro is On the Way', desc: 'Arriving in 15 mins · Live GPS' },
+      { badge: 'IN PROGRESS', title: 'Work in Progress', desc: 'OTP verified · Service underway' },
+      { badge: 'COMPLETED', title: 'Service Completed', desc: '30-day warranty activated' },
+    ];
+
+    let cur = 1, activeSvc = SVCS[0], chosenAddons = new Set(), chosenDate = 'Today, 27 Nov', chosenSlot = '11:00 AM', disc = 0, stageIdx = 1;
+
+    function renderHomeList() {
+      document.getElementById('svcList').innerHTML = SVCS.map(s => `
+        <article class="svc-card" onclick="openService(${s.id})">
+          <div class="svc-thumb">
+            <img src="${s.img}" alt="${s.name}" loading="lazy" />
+            <span class="svc-rate-pill">★ ${s.rating}</span>
+          </div>
+          <div class="svc-info">
+            <div class="svc-cat-tag">${s.cat}</div>
+            <div class="svc-title">${s.name}</div>
+            <div class="svc-sub">${s.dur}</div>
+            <div class="svc-bottom">
+              <div><span class="price-b">₹${s.price}</span><span class="price-s">₹${s.mrp}</span></div>
+              <button class="book-pill" onclick="event.stopPropagation();openService(${s.id})">Book →</button>
+            </div>
+          </div>
+        </article>
+      `).join('');
+    }
+
+    function openService(id) {
+      activeSvc = SVCS[id] || SVCS[0];
+      chosenAddons.clear();
+      disc = 0;
+      document.getElementById('mCouponMsg').textContent = '';
+      renderDetail();
+      showScreen(2);
+    }
+
+    function renderDetail() {
+      document.getElementById('dImg').src = activeSvc.img;
+      document.getElementById('dCat').textContent = activeSvc.cat;
+      document.getElementById('dTitle').textContent = activeSvc.name;
+      document.getElementById('dMeta').textContent = activeSvc.dur;
+      document.getElementById('dRate').textContent = `★ ${activeSvc.rating}`;
+      document.getElementById('dRev').textContent = activeSvc.rev;
+
+      document.getElementById('dAddons').innerHTML = ADDONS.map(a => {
+        const on = chosenAddons.has(a.id);
+        return `
+          <div class="opt-row ${on ? 'on' : ''}" onclick="toggleAddon('${a.id}')">
+            <div>
+              <div style="font-size:12px;font-weight:700;">${a.name}</div>
+              <div style="font-size:10.5px;color:var(--muted);">${a.sub}</div>
+            </div>
+            <div style="text-align:right;">
+              <div style="font-size:12px;font-weight:800;">+₹${a.price}</div>
+              <div style="font-size:10px;font-weight:700;color:${on ? 'var(--accent)' : 'var(--muted)'};">${on ? 'Added ✓' : '+ Add'}</div>
+            </div>
+          </div>`;
+      }).join('');
+      syncTotals();
+    }
+
+    function toggleAddon(id) {
+      if (chosenAddons.has(id)) chosenAddons.delete(id); else chosenAddons.add(id);
+      renderDetail();
+    }
+
+    function renderSchedule() {
+      const dates = ['Today, 27 Nov', 'Fri, 28 Nov', 'Sat, 29 Nov', 'Sun, 30 Nov'];
+      const slots = ['09:00 AM', '11:00 AM', '01:00 PM', '03:00 PM', '05:00 PM', '07:00 PM'];
+      document.getElementById('mDates').innerHTML = dates.map(d => {
+        const [a, b] = d.split(', ');
+        return `<div class="d-pill ${chosenDate === d ? 'on' : ''}" onclick="chosenDate='${d}';renderSchedule();syncTotals();">
+          <div style="font-size:9.5px;font-weight:600;opacity:0.8;">${a}</div>
+          <div style="font-size:12px;font-weight:800;margin-top:1px;">${b}</div>
+        </div>`;
+      }).join('');
+      document.getElementById('mSlots').innerHTML = slots.map(t => `
+        <div class="t-pill ${chosenSlot === t ? 'on' : ''}" onclick="chosenSlot='${t}';renderSchedule();syncTotals();">${t}</div>
+      `).join('');
+    }
+
+    function applyCoupon() {
+      const v = document.getElementById('mCoupon').value.trim().toUpperCase();
+      if (v === 'FIRST50') {
+        disc = 50;
+        document.getElementById('mCouponMsg').textContent = '✓ FIRST50 applied! You saved ₹50.';
+      } else {
+        disc = 0;
+        document.getElementById('mCouponMsg').textContent = 'Invalid code. Try FIRST50.';
+      }
+      syncTotals();
+    }
+
+    function pickPay(el) {
+      document.querySelectorAll('#mPayList .opt-row').forEach(x => {
+        x.classList.remove('on');
+        x.querySelector('strong').textContent = '○';
+        x.querySelector('strong').style.color = '#cbd5e1';
+      });
+      el.classList.add('on');
+      el.querySelector('strong').textContent = '●';
+      el.querySelector('strong').style.color = 'var(--accent)';
+    }
+
+    function renderTimeline() {
+      document.getElementById('stageBadge').textContent = STAGES[stageIdx].badge;
+      document.getElementById('mTimeline').innerHTML = STAGES.map((st, i) => `
+        <div class="tl-row ${i < stageIdx ? 'done' : i === stageIdx ? 'now' : ''}">
+          <span class="tl-dot"></span>
+          <div style="font-size:12px;font-weight:700;">${st.title}</div>
+          <div style="font-size:10.5px;color:var(--muted);">${st.desc}</div>
+        </div>`).join('');
+    }
+
+    function nextStage() { stageIdx = (stageIdx + 1) % STAGES.length; renderTimeline(); }
+
+    function syncTotals() {
+      const addSum = ADDONS.filter(a => chosenAddons.has(a.id)).reduce((s, a) => s + a.price, 0);
+      const tot = Math.max(0, activeSvc.price + addSum - disc);
+      document.getElementById('ctaPrice').textContent = `₹${tot}`;
+      document.getElementById('cThumb').src = activeSvc.img;
+      document.getElementById('cTitle').textContent = activeSvc.name;
+      document.getElementById('cSlot').textContent = `${chosenDate} · ${chosenSlot}`;
+      document.getElementById('bSvc').textContent = activeSvc.name;
+      document.getElementById('bBase').textContent = `₹${activeSvc.price}`;
+      document.getElementById('bAdd').textContent = `₹${addSum}`;
+      document.getElementById('bDiscRow').style.display = disc > 0 ? 'flex' : 'none';
+      document.getElementById('bTot').textContent = `₹${tot}`;
+      document.getElementById('chkSlotSub').textContent = `${chosenDate} · ${chosenSlot}`;
+      document.getElementById('tSub').textContent = `${chosenDate} · ${chosenSlot}`;
+      document.getElementById('mbImg').src = activeSvc.img;
+      document.getElementById('mbName').textContent = activeSvc.name;
+      document.getElementById('mbSlot').textContent = `${chosenDate} · ${chosenSlot}`;
+      document.getElementById('mbPrice').textContent = `₹${tot}`;
+    }
+
+    function showScreen(n) {
+      cur = n;
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById('s' + n).classList.add('active');
+      document.querySelectorAll('.step-pill').forEach((p, i) => p.classList.toggle('active', i + 1 === n));
+
+      const sb = document.getElementById('statusBar');
+      sb.className = 'status-bar ' + (n === 1 ? 'purple' : n === 2 ? 'overlay' : 'light');
+
+      const nav = document.getElementById('glassNav');
+      const cta = document.getElementById('stickyCta');
+      const ctaBtn = document.getElementById('ctaBtn');
+      const ctaSub = document.getElementById('ctaSub');
+
+      if (n === 1 || n === 6) {
+        nav.style.display = 'grid';
+        cta.style.display = 'none';
+        document.getElementById('navHome').classList.toggle('active', n === 1);
+        document.getElementById('navBookings').classList.toggle('active', n === 6);
+      } else if (n === 2 || n === 3 || n === 4) {
+        nav.style.display = 'none';
+        cta.style.display = 'flex';
+        ctaSub.textContent = n === 4 ? 'Total Payable' : 'Estimated Total';
+        ctaBtn.textContent = n === 2 ? 'Select Slot →' : n === 3 ? 'Continue to Pay →' : 'Confirm & Book →';
+      } else {
+        nav.style.display = 'none';
+        cta.style.display = 'none';
+      }
+
+      syncTotals();
+      document.getElementById('phoneBody').scrollTop = 0;
+    }
+
+    function nextStep() {
+      if (cur === 2) showScreen(3);
+      else if (cur === 3) showScreen(4);
+      else if (cur === 4) { stageIdx = 1; renderTimeline(); showScreen(5); }
+    }
+
+    function openCancel() { document.getElementById('cancelModal').classList.add('open'); }
+    function closeCancel() { document.getElementById('cancelModal').classList.remove('open'); }
+
+    renderHomeList();
+    renderDetail();
+    renderSchedule();
+    renderTimeline();
+  </script>
+</body>
+</html>

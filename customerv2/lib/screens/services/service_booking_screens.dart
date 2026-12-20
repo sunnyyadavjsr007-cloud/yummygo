@@ -1,0 +1,19 @@
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../core/api_client.dart';
+import '../../core/app_theme.dart';
+import '../../models/home_layout_model.dart';
+import '../../providers/app_shell_provider.dart';
+import '../../widgets/home_layout_renderer.dart';
+import '../../widgets/hypercom_home_header.dart';
+import '../shared/account_wallet_screen.dart';
+import '../shared/address_book_screen.dart';
+import 'market_booking_screens.dart';
+import '../../l10n/tr.dart';
+
+part 'service_booking_screens/helpers.dart';
+part 'service_booking_screens/meta_pill.dart';
+part 'service_booking_screens/service_catalog_screen.dart';
+part 'service_booking_screens/services_home_screen.dart';
+part 'service_booking_screens/trust_pill.dart';

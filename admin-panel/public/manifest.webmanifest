@@ -1,0 +1,26 @@
+{
+  "name": "Hyperlocal Delivery",
+  "short_name": "Hyperlocal",
+  "description": "Food and grocery delivery",
+  "start_url": "/?pwa=1",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f8fafc",
+  "theme_color": "#138a36",
+  "icons": [
+    {
+      "src": "/pwa-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Grocery",
+      "short_name": "Grocery",
+      "url": "/?service=grocery&pwa=1"
+    }
+  ]
+}

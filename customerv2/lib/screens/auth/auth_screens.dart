@@ -1,0 +1,23 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+import '../../core/app_theme.dart';
+import '../../providers/app_shell_provider.dart';
+import '../../providers/auth_provider.dart';
+import '../root_shell_screen.dart';
+import '../../l10n/tr.dart';
+
+part 'auth_screens/auth_frame.dart';
+part 'auth_screens/caret.dart';
+part 'auth_screens/error_text.dart';
+part 'auth_screens/fade_slide_in.dart';
+part 'auth_screens/field.dart';
+part 'auth_screens/float.dart';
+part 'auth_screens/helpers.dart';
+part 'auth_screens/login_screen.dart';
+part 'auth_screens/otp_boxes.dart';
+part 'auth_screens/press_scale.dart';
+part 'auth_screens/primary_button.dart';
+part 'auth_screens/register_screen.dart';
+part 'auth_screens/resend.dart';

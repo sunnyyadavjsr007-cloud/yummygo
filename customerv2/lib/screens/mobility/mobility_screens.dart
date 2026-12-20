@@ -1,0 +1,23 @@
+import 'dart:async';
+import 'dart:ui';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../core/api_client.dart';
+import '../../core/app_theme.dart';
+import '../../widgets/yg_map.dart';
+import '../../models/home_layout_model.dart';
+import '../../providers/app_shell_provider.dart';
+import '../../widgets/hypercom_home_header.dart';
+import '../auth/auth_screens.dart';
+import '../shared/account_wallet_screen.dart';
+import '../shared/address_book_screen.dart';
+import '../shared/orders_tracking_screens.dart';
+import 'ride_screens.dart';
+import '../../l10n/tr.dart';
+
+part 'mobility_screens/mobility_home_screen.dart';
+part 'mobility_screens/parcel_models.dart';
+part 'mobility_screens/parcel_booking_screen.dart';
+part 'mobility_screens/parcel_tracking_screen.dart';
+part 'mobility_screens/parcel_orders_screen.dart';
+part 'mobility_screens/rapido_explore_tile.dart';

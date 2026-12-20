@@ -1,0 +1,32 @@
+# secrets / signing
+*.jks
+*.keystore
+*.pem
+*.p8
+key.properties
+.env
+.env.*
+google-services.json
+GoogleService-Info.plist
+# build + tooling output
+build/
+.dart_tool/
+.gradle/
+node_modules/
+vendor/
+**/Pods/
+**/storage/logs/
+*.log
+*.aab
+*.apk
+*.zip
+*.bak*
+ed.py
+.idea/
+local.properties
+# design/listing asset dumps
+AppIcons*/
+customer-icon/
+driver -logo/
+seller-logo/
+*-Listing-Assets/

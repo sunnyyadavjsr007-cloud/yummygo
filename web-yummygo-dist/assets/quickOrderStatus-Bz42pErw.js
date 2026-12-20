@@ -1,0 +1,1 @@
+function e(e){return e.replaceAll(`_`,` `).replace(/\b\w/g,e=>e.toUpperCase())}export{e as t};

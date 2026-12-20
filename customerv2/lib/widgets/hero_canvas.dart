@@ -1,0 +1,21 @@
+import 'dart:async';
+import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
+import 'package:lottie/lottie.dart';
+import 'package:visibility_detector/visibility_detector.dart';
+import '../core/api_config.dart';
+import '../core/app_theme.dart';
+import '../models/home_layout_model.dart';
+
+part 'hero_canvas/animated_layer.dart';
+part 'hero_canvas/auto_carousel.dart';
+part 'hero_canvas/carousel360.dart';
+part 'hero_canvas/face.dart';
+part 'hero_canvas/helpers.dart';
+part 'hero_canvas/hero_canvas_view.dart';
+part 'hero_canvas/layer_body.dart';
+part 'hero_canvas/layer_fx.dart';
+part 'hero_canvas/styled_text.dart';
+part 'hero_canvas/visible_play.dart';

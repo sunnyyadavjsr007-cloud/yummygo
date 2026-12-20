@@ -1,0 +1,1949 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Events\NewOrderEvent;
+use App\Helpers\FirebaseHelper;
+use App\Models\AppSetting;
+use App\Models\Order;
+use App\Models\OrderItem;
+use App\Models\Restaurant;
+use App\Models\Promotion;
+use App\Models\RestaurantStaff;
+use App\Models\Address;
+use App\Models\DeliveryChargeSetting;
+use App\Models\MenuItem;
+use App\Models\TaxSetting;
+use App\Models\Transaction;
+use App\Models\Wallet;
+use App\Models\WalletTransaction;
+use App\Services\PaymentGatewayService;
+use App\Services\OrderReleaseService;
+use App\Services\PrinterService;
+use App\Services\PromotionEngineService;
+use App\Support\GatewayRegistry;
+use App\Notifications\AppDatabaseNotification;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
+use Stripe\PaymentIntent;
+use Stripe\Stripe;
+
+class CheckoutController extends Controller
+{
+    use \App\Payments\Concerns\ResolvesGatewayConnectedAccount;
+
+    public function index(Request $request)
+    {
+        // Get cart from session or localStorage
+        $cart = session()->get('checkout_cart', []);
+
+        if (empty($cart)) {
+            // Try to get from request
+            if ($request->has('cart')) {
+                $cart = json_decode($request->cart, true);
+            } else {
+                // Redirect to home with error
+                return redirect()->route('home')->with('error', 'Your cart is empty. Please add items to checkout.');
+            }
+        }
+
+        // Get restaurant from cart
+        $restaurantId = $cart[0]['restaurant_id'] ?? null;
+        $restaurant = $restaurantId ? Restaurant::find($restaurantId) : null;
+
+        if (!$restaurant) {
+            return redirect()->route('home')->with('error', 'Store not found');
+        }
+
+        // Calculate cart totals
+        $subtotal = 0;
+        $cartItems = [];
+        foreach ($cart as $item) {
+            $itemTotal = ($item['price'] ?? 0) * ($item['quantity'] ?? 1);
+            $subtotal += $itemTotal;
+            $cartItems[] = [
+                'id' => $item['id'],
+                'name' => $item['name'] ?? 'Item',
+                'price' => $item['price'] ?? 0,
+                'quantity' => $item['quantity'] ?? 1,
+                'selected_variant' => $item['selected_variant'] ?? null,
+                'selected_add_ons' => $item['selected_add_ons'] ?? [],
+                'total' => $itemTotal
+            ];
+        }
+
+        $addresses = Auth::user()->addresses()->get();
+        $selectedAddress = $addresses->firstWhere('is_default', true) ?: $addresses->first();
+        $pricing = $this->buildPricingSummary(
+            $restaurant,
+            $subtotal,
+            $selectedAddress?->latitude,
+            $selectedAddress?->longitude
+        );
+        $deliveryFee = $pricing['delivery_fee'];
+        $platformFee = $pricing['platform_fee'];
+        $tax = $pricing['tax'];
+        $total = $pricing['total'];
+
+        $suggestedItems = $restaurant->menuItems()
+            ->where('is_available', true)
+            ->where(function ($query) use ($cartItems) {
+                $query->where('is_bestseller', true)
+                    ->orWhere('is_recommended', true)
+                    ->orWhere('is_combo', true);
+            })
+            ->whereNotIn('id', collect($cartItems)->pluck('id')->filter()->all())
+            ->limit(6)
+            ->get();
+
+        // Store in session
+        session([
+            'checkout_restaurant_id' => $restaurant->id,
+            'checkout_cart' => $cart,
+            'checkout_subtotal' => $subtotal
+        ]);
+
+        $appName = \App\Models\AppSetting::getValue('app_name', 'Food Delivery');
+        $primaryColor = \App\Models\AppSetting::getValue('primary_color', '#EF4F5F');
+        $primaryDark = '#E03546';
+        $secondaryColor = \App\Models\AppSetting::getValue('secondary_color', '#FF8C42');
+        $gatewayEnabled = filter_var(AppSetting::getValue('payment_gateway_enabled', '1'), FILTER_VALIDATE_BOOLEAN);
+        $gatewayProvider = AppSetting::getValue('payment_gateway_provider', 'razorpay');
+        $walletBalance = optional(Wallet::where('user_id', Auth::id())->first())->balance ?? 0;
+        $availableCoupons = Promotion::query()
+            ->with(['couponCodes' => fn ($query) => $query->active()])
+            ->active()
+            ->where('application_mode', 'coupon')
+            ->whereHas('couponCodes', fn ($query) => $query->active())
+            ->where(function ($query) use ($restaurant) {
+                $query->where('restaurant_id', $restaurant->id)
+                    ->orWhereNull('restaurant_id');
+            })
+            ->orderByDesc('priority')
+            ->latest()
+            ->get()
+            ->values();
+        return view('checkout_fresh', compact(
+            'restaurant', 'addresses', 'cartItems', 'subtotal',
+            'deliveryFee', 'platformFee', 'tax', 'total', 'appName',
+            'primaryColor', 'primaryDark', 'secondaryColor', 'suggestedItems',
+            'gatewayEnabled', 'gatewayProvider', 'walletBalance', 'availableCoupons'
+        ));
+    }
+
+    public function process(Request $request)
+    {
+        Log::info('Checkout process started', [
+            'restaurant_id' => $request->restaurant_id,
+            'payment_method' => $request->payment_method,
+        ]);
+
+        if (! Auth::check()) {
+            session([
+                'url.intended' => route('storefront.checkout', ['resume_checkout' => 1]),
+                'pending_storefront_order' => $request->except('_token'),
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'requires_login' => true,
+                'message' => 'Please sign in to continue with payment.',
+                'redirect_url' => route('login'),
+            ], 401);
+        }
+
+        $order = null;
+
+        try {
+            $request->validate([
+                'restaurant_id' => 'required|exists:restaurants,id',
+                'items' => 'required|array|min:1',
+                'items.*.id' => 'required',
+                'items.*.quantity' => 'required|integer|min:1',
+                'items.*.selected_variant' => 'nullable|array',
+                'items.*.selected_add_ons' => 'nullable|array',
+                'order_type' => 'nullable|in:delivery,takeaway',
+                'delivery_address_id' => 'nullable|exists:addresses,id',
+                'delivery_address' => 'nullable|string|max:1000',
+                'delivery_lat' => 'nullable|numeric',
+                'delivery_lng' => 'nullable|numeric',
+                'contact_phone' => 'nullable|string|max:30',
+                'payment_method' => 'required|in:cod,card,upi,wallet,razorpay,stripe,cashfree',
+                'coupon_code' => 'nullable|string',
+                'scheduled_time' => 'nullable|date|after:now',
+            ]);
+
+            if ($request->payment_method === 'cod'
+                && !filter_var(AppSetting::getValue('cod_enabled', '1'), FILTER_VALIDATE_BOOLEAN)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Cash on Delivery is currently unavailable. Please choose an online payment method or Wallet.',
+                ], 422);
+            }
+
+            DB::beginTransaction();
+
+            $gatewayEnabled = filter_var(AppSetting::getValue('payment_gateway_enabled', '1'), FILTER_VALIDATE_BOOLEAN);
+            $onlinePaymentMethods = array_merge(['card', 'upi'], array_keys(GatewayRegistry::customerSelectablePaymentProviders()));
+            if (in_array($request->payment_method, $onlinePaymentMethods, true) && !$gatewayEnabled) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Online payments are disabled by admin settings. Please choose Cash on Delivery or Wallet.',
+                ], 422);
+            }
+
+            $restaurant = Restaurant::find($request->restaurant_id);
+
+            if (!$restaurant) {
+                throw new \Exception('Store not found');
+            }
+            if (!$restaurant->is_open) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Store is currently closed. Orders can only be placed when it reopens.'
+                ], 422);
+            }
+
+            $orderType = strtolower($request->input('order_type', 'delivery'));
+            if (!$restaurant->acceptsService($orderType)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $orderType === 'takeaway'
+                        ? 'This store is not accepting takeaway orders.'
+                        : 'This store is not accepting delivery orders.',
+                ], 422);
+            }
+
+            $address = null;
+            if ($request->filled('delivery_address_id')) {
+                $address = Address::query()
+                    ->where('user_id', Auth::id())
+                    ->whereKey($request->integer('delivery_address_id'))
+                    ->first();
+            }
+
+            if ($orderType === 'delivery' && !$address && $request->filled('delivery_address')) {
+                $address = Address::create([
+                    'user_id' => Auth::id(),
+                    'name' => Auth::user()->name ?: 'Delivery address',
+                    'address' => trim((string) $request->input('delivery_address')),
+                    'city' => (string) $request->input('delivery_city', ''),
+                    'state' => (string) $request->input('delivery_state', ''),
+                    'pincode' => (string) $request->input('delivery_pincode', ''),
+                    'phone' => $request->input('contact_phone') ?: Auth::user()->phone,
+                    'latitude' => $request->filled('delivery_lat') ? (float) $request->input('delivery_lat') : null,
+                    'longitude' => $request->filled('delivery_lng') ? (float) $request->input('delivery_lng') : null,
+                    'is_default' => ! Address::where('user_id', Auth::id())->exists(),
+                ]);
+            }
+
+            if ($orderType === 'delivery' && !$address) {
+                throw new \Exception('Delivery address not found');
+            }
+
+            // Calculate subtotal
+            $subtotal = 0;
+            $orderItems = [];
+
+            foreach ($request->items as $item) {
+                $menuItem = MenuItem::whereKey($item['id'])->lockForUpdate()->first();
+                if (!$menuItem) {
+                    throw new \Exception("Menu item not found: {$item['id']}");
+                }
+                if ((int) $menuItem->restaurant_id !== (int) $restaurant->id) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'One or more items do not belong to this store.',
+                    ], 422);
+                }
+                if (! $menuItem->is_orderable_now) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => "{$menuItem->name} is not available right now.",
+                    ], 422);
+                }
+                if (! $menuItem->hasInventoryAvailable((int) $item['quantity'])) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => "{$menuItem->name} has only " . (int) ($menuItem->stock_quantity ?? 0) . ' left in stock.',
+                    ], 422);
+                }
+
+                $variant = $this->resolveSelectedOption($menuItem->variants ?? [], $item['selected_variant'] ?? null);
+                $addOns = $this->resolveSelectedAddOns($menuItem->add_ons ?? [], $item['selected_add_ons'] ?? []);
+                $unitPrice = ($menuItem->discounted_price ?? $menuItem->price)
+                    + ($variant['price'] ?? 0)
+                    + collect($addOns)->sum(fn ($addOn) => (float) ($addOn['price'] ?? 0));
+                $itemTotal = $unitPrice * $item['quantity'];
+                $subtotal += $itemTotal;
+
+                $orderItems[] = [
+                    'menu_item_id' => $menuItem->id,
+                    'item_name' => $menuItem->name,
+                    'quantity' => $item['quantity'],
+                    'unit_price' => $unitPrice,
+                    'total_price' => $itemTotal,
+                    'selected_variant' => $variant,
+                    'selected_add_ons' => $addOns,
+                ];
+            }
+
+            $deliveryFee = DeliveryChargeSetting::getDeliveryCharge();
+            $platformFee = DeliveryChargeSetting::getPlatformFee();
+            $tax = round((float) TaxSetting::calculateTax($subtotal, $deliveryFee), 2);
+            $total = $subtotal + $deliveryFee + $platformFee + $tax;
+            $discount = 0;
+            $promo = null;
+
+            $pricing = $this->buildPricingSummary(
+                $restaurant,
+                $subtotal,
+                $address?->latitude,
+                $address?->longitude,
+                $request->coupon_code,
+                $orderType,
+                $orderItems
+            );
+            $deliveryFee = $pricing['delivery_fee'];
+            $platformFee = $pricing['platform_fee'];
+            $tax = $pricing['tax'];
+            $discount = $pricing['discount'];
+            $total = $pricing['total'];
+            $promo = $pricing['promo'] ?? $promo;
+
+            // Prepare customer address array
+            $customerAddress = $orderType === 'takeaway'
+                ? [
+                    'name' => Auth::user()->name,
+                    'address' => 'Takeaway from ' . $restaurant->name,
+                    'city' => $restaurant->city,
+                    'state' => $restaurant->state,
+                    'pincode' => $restaurant->pincode,
+                    'phone' => Auth::user()->phone,
+                    'latitude' => $restaurant->latitude,
+                    'longitude' => $restaurant->longitude,
+                ]
+                : [
+                    'name' => $address->name,
+                    'address' => $address->address,
+                    'city' => $address->city,
+                    'state' => $address->state,
+                    'pincode' => $address->pincode,
+                    'phone' => $address->phone,
+                    'latitude' => $address->latitude,
+                    'longitude' => $address->longitude,
+                ];
+
+            // Generate order number
+            $orderNumber = $this->generateOrderNumber();
+
+            // Create order with all required fields
+            $order = Order::create([
+                'order_number' => $orderNumber,
+                'restaurant_id' => $restaurant->id,
+                'customer_id' => Auth::id(),
+                'order_type' => $orderType,
+                'customer_name' => Auth::user()->name,
+                'customer_phone' => $customerAddress['phone'],
+                'customer_address' => json_encode($customerAddress), // This is the required field
+                'delivery_address' => $customerAddress['address'] . ', ' . $customerAddress['city'] . ', ' . $customerAddress['state'] . ' - ' . $customerAddress['pincode'],
+                'delivery_lat' => $customerAddress['latitude'] ?? null,
+                'delivery_lng' => $customerAddress['longitude'] ?? null,
+                'scheduled_time' => $request->filled('scheduled_time') ? $request->date('scheduled_time') : null,
+                'items' => json_encode($orderItems),
+                'subtotal' => $subtotal,
+                'delivery_fee' => $deliveryFee,
+                'platform_fee' => $platformFee,
+                'tax' => $tax,
+                'discount' => $discount,
+                'total' => $total,
+                'status' => 'pending',
+                'payment_method' => $request->payment_method,
+                'payment_status' => 'pending',
+            ]);
+
+            // Create order items
+            foreach ($orderItems as $item) {
+                OrderItem::create([
+                    'order_id' => $order->id,
+                    'menu_item_id' => $item['menu_item_id'],
+                    'quantity' => $item['quantity'],
+                    'unit_price' => $item['unit_price'],
+                    'total_price' => $item['total_price'],
+                    'selected_variant' => $item['selected_variant'],
+                    'selected_add_ons' => $item['selected_add_ons'],
+                ]);
+                MenuItem::whereKey($item['menu_item_id'])->lockForUpdate()->first()?->consumeInventory((int) $item['quantity']);
+            }
+
+            DB::commit();
+
+            Log::info('Order created successfully', ['order_id' => $order->id]);
+
+            if ($promo) {
+                $promo->increment('used_count');
+            }
+
+            if ($request->payment_method === 'wallet') {
+                $this->payWithWallet($order);
+                $this->clearCheckoutState();
+                $this->broadcastOrder($order);
+
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Order placed successfully!',
+                    'order_id' => $order->id,
+                    'order_number' => $order->order_number,
+                    'redirect_url' => route('storefront.orders.tracking', $order),
+                ]);
+            }
+
+            if ($request->payment_method === 'cod') {
+                $this->clearCheckoutState();
+                $this->broadcastOrder($order);
+
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Order placed successfully!',
+                    'order_id' => $order->id,
+                    'order_number' => $order->order_number,
+                    'redirect_url' => route('storefront.orders.tracking', $order),
+                ]);
+            }
+
+            $paymentPayload = $this->createGatewayPayment($order, $request->payment_method);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Order created. Complete payment to confirm it.',
+                'order_id' => $order->id,
+                'order_number' => $order->order_number,
+                'requires_payment' => true,
+                'payment' => $paymentPayload,
+            ]);
+
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            if (DB::transactionLevel() > 0) {
+                DB::rollback();
+            }
+            Log::error('Validation error', ['errors' => $e->errors()]);
+            return response()->json([
+                'success' => false,
+                'message' => 'Validation failed',
+                'errors' => $e->errors()
+            ], 422);
+        } catch (\Exception $e) {
+            if (DB::transactionLevel() > 0) {
+                DB::rollback();
+            }
+            if ($order instanceof Order && $order->exists && $order->payment_status !== 'success') {
+                $order->update([
+                    'payment_status' => 'failed',
+                    'status' => 'cancelled',
+                    'cancelled_at' => now(),
+                    'cancellation_reason' => 'Checkout setup failed: ' . $e->getMessage(),
+                ]);
+            }
+            Log::error('Order creation failed', [
+                'message' => $e->getMessage(),
+                'file' => $e->getFile(),
+                'line' => $e->getLine()
+            ]);
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to place order: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    public function verifyPayment(Request $request)
+    {
+        $validated = $request->validate([
+            'order_id' => 'required|exists:orders,id',
+            'payment_method' => 'required|in:razorpay,stripe,cashfree',
+            'payment_id' => 'required|string',
+            'razorpay_order_id' => 'required_if:payment_method,razorpay|string',
+            'razorpay_signature' => 'required_if:payment_method,razorpay|string',
+            'stripe_payment_intent_id' => 'required_if:payment_method,stripe|string',
+        ]);
+
+        $order = Order::where('customer_id', Auth::id())->findOrFail($validated['order_id']);
+
+        if ($order->payment_status === 'success') {
+            return response()->json([
+                'success' => true,
+                'message' => 'Payment already verified.',
+                'redirect_url' => route('storefront.orders.tracking', $order),
+            ]);
+        }
+
+        try {
+            $paymentId = $this->verifyGatewayPayment($order, $validated);
+        } catch (\RuntimeException $e) {
+            Log::warning('Checkout payment verification pending or failed', [
+                'order_id' => $order->id,
+                'payment_method' => $validated['payment_method'],
+                'message' => $e->getMessage(),
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 422);
+        }
+        $this->markOrderAsPaid($order, $paymentId, $validated['payment_method']);
+        $this->clearCheckoutState();
+        $this->broadcastOrder($order->fresh(['restaurant', 'customer']));
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Payment verified successfully.',
+            'redirect_url' => route('storefront.orders.tracking', $order),
+        ]);
+    }
+
+    public function markPaymentFailed(Request $request)
+    {
+        $validated = $request->validate([
+            'order_id' => 'required|exists:orders,id',
+            'message' => 'nullable|string|max:500',
+        ]);
+
+        $order = Order::where('customer_id', Auth::id())->findOrFail($validated['order_id']);
+
+        if ($order->payment_status !== 'success') {
+            $order->update([
+                'payment_status' => 'failed',
+                'status' => 'cancelled',
+                'cancelled_at' => now(),
+                'cancellation_reason' => $validated['message'] ?: 'Payment was cancelled before confirmation.',
+            ]);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Payment failure recorded.',
+        ]);
+    }
+
+    public function stripeSuccess(Request $request, Order $order, PaymentGatewayService $paymentGatewayService)
+    {
+        abort_unless($order->customer_id === Auth::id(), 403);
+
+        $sessionId = $request->query('session_id');
+        if (!$sessionId) {
+            return redirect()->route('checkout.index')->with('error', 'Stripe session is missing.');
+        }
+
+        try {
+            $session = $paymentGatewayService->retrieveStripeSession($sessionId);
+            $paymentStatus = $session->payment_status ?? null;
+            $paymentIntentId = $session->payment_intent ?? null;
+
+            if ($paymentStatus !== 'paid' || !$paymentIntentId) {
+                return redirect()->route('checkout.index')->with('error', 'Stripe payment is not completed yet.');
+            }
+
+            if ($order->payment_status !== 'success') {
+                $this->markOrderAsPaid($order, (string) $paymentIntentId, 'stripe');
+                $this->clearCheckoutState();
+                $this->broadcastOrder($order->fresh(['restaurant', 'customer']));
+            }
+
+            return view('checkout.payment-redirect', [
+                'redirectUrl' => route('storefront.orders.tracking', $order),
+                'message' => 'Payment completed successfully. Redirecting to your order...',
+            ]);
+        } catch (\Throwable $e) {
+            Log::error('Stripe success verification failed', [
+                'order_id' => $order->id,
+                'session_id' => $sessionId,
+                'message' => $e->getMessage(),
+            ]);
+
+            return redirect()->route('checkout.index')->with('error', 'Unable to verify Stripe payment.');
+        }
+    }
+
+    public function stripeCancel(Order $order)
+    {
+        if ($order->payment_status !== 'success') {
+            $order->update([
+                'payment_status' => 'failed',
+                'status' => 'cancelled',
+                'cancelled_at' => now(),
+                'cancellation_reason' => 'Stripe checkout cancelled by customer.',
+            ]);
+        }
+
+        return redirect()->route('checkout.index')->with('error', 'Stripe payment was cancelled. Please place the order again.');
+    }
+
+    public function webGatewayReturn(Request $request, string $provider, Order $order)
+    {
+        try {
+            $paymentId = $this->verifyHostedGatewayPayment($provider, $order, $request);
+
+            if ($order->payment_status !== 'success') {
+                $this->markOrderAsPaid($order, $paymentId, $provider);
+                $this->clearCheckoutState();
+                $this->broadcastOrder($order->fresh(['restaurant', 'customer']));
+            }
+
+            return view('checkout.payment-redirect', [
+                'redirectUrl' => Auth::check() && Auth::id() === $order->customer_id
+                    ? route('storefront.orders.tracking', $order)
+                    : route('home'),
+                'message' => ucfirst($provider) . ' payment completed successfully. Redirecting...',
+            ]);
+        } catch (\Throwable $e) {
+            Log::error('Hosted gateway return verification failed', [
+                'provider' => $provider,
+                'order_id' => $order->id,
+                'message' => $e->getMessage(),
+                'payload' => $request->all(),
+            ]);
+
+            return redirect()->route('checkout.index')->with(
+                'error',
+                'Unable to verify ' . ucfirst($provider) . ' payment.'
+            );
+        }
+    }
+
+    public function webGatewayCancel(Request $request, string $provider, Order $order)
+    {
+        if ($order->payment_status !== 'success') {
+            $order->update([
+                'payment_status' => 'failed',
+                'status' => 'cancelled',
+                'cancelled_at' => now(),
+                'cancellation_reason' => ucfirst($provider) . ' checkout cancelled by customer.',
+            ]);
+        }
+
+        return redirect()->route('checkout.index')->with(
+            'error',
+            ucfirst($provider) . ' payment was cancelled. Please place the order again.'
+        );
+    }
+
+    public function summary(Request $request)
+    {
+        $request->validate([
+            'restaurant_id' => 'required|exists:restaurants,id',
+            'items' => 'required|array|min:1',
+            'items.*.id' => 'required',
+            'items.*.quantity' => 'required|integer|min:1',
+            'items.*.selected_variant' => 'nullable|array',
+            'items.*.selected_add_ons' => 'nullable|array',
+            'order_type' => 'nullable|in:delivery,takeaway',
+            'delivery_address_id' => 'nullable|exists:addresses,id',
+            'coupon_code' => 'nullable|string|max:100',
+        ]);
+
+        $restaurant = Restaurant::findOrFail($request->restaurant_id);
+        $address = $request->delivery_address_id
+            ? Address::where('user_id', Auth::id())->find($request->delivery_address_id)
+            : null;
+        $orderType = strtolower($request->input('order_type', 'delivery'));
+
+        if (!$restaurant->acceptsService($orderType)) {
+            return response()->json([
+                'success' => false,
+                'message' => $orderType === 'takeaway'
+                    ? 'This store is not accepting takeaway orders.'
+                    : 'This store is not accepting delivery orders.',
+            ], 400);
+        }
+
+        $subtotal = 0;
+        foreach ($request->items as $item) {
+            $menuItem = MenuItem::find($item['id']);
+            if (!$menuItem || (int) $menuItem->restaurant_id !== (int) $restaurant->id || ! $menuItem->is_orderable_now) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'One or more items are not available right now.',
+                ], 422);
+            }
+            if (! $menuItem->hasInventoryAvailable((int) $item['quantity'])) {
+                return response()->json([
+                    'success' => false,
+                    'message' => "{$menuItem->name} has only " . (int) ($menuItem->stock_quantity ?? 0) . ' left in stock.',
+                ], 422);
+            }
+
+            $variant = $this->resolveSelectedOption($menuItem->variants ?? [], $item['selected_variant'] ?? null);
+            $addOns = $this->resolveSelectedAddOns($menuItem->add_ons ?? [], $item['selected_add_ons'] ?? []);
+            $unitPrice = ($menuItem->discounted_price ?? $menuItem->price)
+                + ($variant['price'] ?? 0)
+                + collect($addOns)->sum(fn ($addOn) => (float) ($addOn['price'] ?? 0));
+            $subtotal += $unitPrice * $item['quantity'];
+        }
+
+        try {
+            $pricing = $this->buildPricingSummary(
+                $restaurant,
+                $subtotal,
+                $address?->latitude,
+                $address?->longitude,
+                $request->coupon_code,
+                $orderType
+            );
+        } catch (\InvalidArgumentException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 400);
+        }
+
+        unset($pricing['promo']);
+
+        return response()->json([
+            'success' => true,
+            'data' => array_merge([
+                'subtotal' => round($subtotal, 2),
+            ], $pricing),
+        ]);
+    }
+
+    public function applyCoupon(Request $request)
+    {
+        $request->validate([
+            'code' => 'required|string|max:100',
+            'subtotal' => 'required|numeric|min:0',
+            'restaurant_id' => 'nullable|exists:restaurants,id',
+        ]);
+
+        $restaurantId = $request->restaurant_id ?: session('checkout_restaurant_id');
+        if (! $restaurantId) {
+            $cart = session('checkout_cart', []);
+            $restaurantId = $cart[0]['restaurant_id'] ?? null;
+        }
+
+        $restaurant = $restaurantId ? Restaurant::find($restaurantId) : null;
+        if (! $restaurant) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Unable to validate coupon without store context.',
+            ], 400);
+        }
+
+        try {
+            $pricing = $this->buildPricingSummary(
+                $restaurant,
+                (float) $request->subtotal,
+                null,
+                null,
+                (string) $request->code,
+                'delivery'
+            );
+        } catch (\InvalidArgumentException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 400);
+        }
+
+        $discount = round((float) ($pricing['coupon_discount'] ?? $pricing['discount'] ?? 0), AppSetting::currencyDecimals());
+        if ($discount <= 0) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Coupon does not apply to the current order total',
+            ], 400);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Coupon applied successfully',
+            'discount' => $discount,
+            'coupon_code' => strtoupper((string) $request->code),
+        ]);
+    }
+    public function saveCart(Request $request)
+    {
+        session(['checkout_cart' => $request->cart]);
+        session(['checkout_restaurant_id' => $request->restaurant_id]);
+        return response()->json(['success' => true]);
+    }
+
+    private function buildPricingSummary(
+        Restaurant $restaurant,
+        float $subtotal,
+        $deliveryLat = null,
+        $deliveryLng = null,
+        ?string $couponCode = null,
+        string $orderType = 'delivery',
+        array $items = []
+    ): array {
+        $orderType = $orderType === 'takeaway' ? 'takeaway' : 'delivery';
+        if ($subtotal <= 0) {
+            return [
+                'delivery_fee' => 0.0,
+                'order_type' => $orderType,
+                'platform_fee' => 0.0,
+                'tax' => 0.0,
+                'tax_rate' => 0.0,
+                'tax_label' => 'Taxes & charges',
+                'tax_breakdown' => [],
+                'discount' => 0.0,
+                'promotion_discount' => 0.0,
+                'coupon_discount' => 0.0,
+                'coupon_discount_total' => 0.0,
+                'applied_promotions' => [],
+                'eligible_promotions' => [],
+                'discount_lines' => [],
+                'total' => 0.0,
+                'promo' => null,
+                'promotion_result' => [],
+                'promotion_context' => [],
+            ];
+        }
+
+        $deliveryFee = $this->calculateDeliveryFee($restaurant, $deliveryLat, $deliveryLng, $subtotal, $orderType);
+        $platformFee = DeliveryChargeSetting::getPlatformFee();
+
+        $activeTaxes = TaxSetting::getActiveTaxes();
+        if ($activeTaxes->isEmpty()) {
+            $tax = 0.0;
+            $taxRate = 0.0;
+            $taxLabel = 'Taxes & charges';
+            $taxBreakdown = [];
+        } else {
+            $taxRate = (float) $activeTaxes->sum('rate');
+            $taxBreakdown = TaxSetting::calculateBreakdown($subtotal, $deliveryFee);
+            $tax = round((float) collect($taxBreakdown)->sum('amount'), 2);
+            $taxLabel = 'Taxes & charges';
+        }
+
+        $promotionContext = [
+            'user_id' => Auth::id(),
+            'restaurant_id' => $restaurant->id,
+            'zone_id' => null,
+            'subtotal' => $subtotal,
+            'delivery_fee' => $deliveryFee,
+            'platform_fee' => $platformFee,
+            'packaging_fee' => 0,
+            'tax' => $tax,
+            'distance_km' => null,
+            'coupon_code' => $couponCode,
+            'order_type' => $orderType,
+            'items' => $items,
+        ];
+        $promotionResult = app(PromotionEngineService::class)->calculate($promotionContext);
+
+        if ($couponCode && ! collect($promotionResult['discount_lines'] ?? [])->contains(fn (array $line) => ! empty($line['coupon_code']))) {
+            $reason = collect($promotionResult['invalid_reasons'] ?? [])
+                ->first(fn (array $reason) => strtoupper((string) ($reason['coupon_code'] ?? '')) === strtoupper($couponCode));
+
+            throw new \InvalidArgumentException($reason['reason'] ?? 'Invalid or expired coupon code');
+        }
+
+        $discount = round((float) ($promotionResult['discount'] ?? 0), AppSetting::currencyDecimals());
+        $promo = $promotionResult['promo'] ?? null;
+
+        return [            'delivery_fee' => round($deliveryFee, 2),
+            'order_type' => $orderType,
+            'platform_fee' => $platformFee,
+            'tax' => $tax,
+            'tax_rate' => $taxRate,
+            'tax_label' => $taxLabel,
+            'tax_breakdown' => $taxBreakdown,
+            'discount' => $discount,
+            'promotion_discount' => round((float) ($promotionResult['promotion_discount'] ?? 0), 2),
+            'coupon_discount' => round((float) ($promotionResult['coupon_discount'] ?? 0), 2),
+            'coupon_discount_total' => round((float) ($promotionResult['coupon_discount'] ?? $discount), 2),
+            'applied_promotions' => $promotionResult['applied_promotions'] ?? [],
+            'eligible_promotions' => $promotionResult['eligible_promotions'] ?? [],
+            'discount_lines' => $promotionResult['discount_lines'] ?? [],
+            'total' => max(0, round($subtotal + $deliveryFee + $platformFee + $tax - $discount, 2)),
+            'promo' => $promo,
+            'promotion_result' => $promotionResult,
+            'promotion_context' => $promotionContext,
+        ];
+    }
+
+    private function calculateDeliveryFee(Restaurant $restaurant, $deliveryLat = null, $deliveryLng = null, float $subtotal = 0, string $orderType = 'delivery'): float
+    {
+        if ($orderType === 'takeaway') {
+            return 0.0;
+        }
+
+        $distance = null;
+
+        if ($deliveryLat !== null && $deliveryLng !== null && $restaurant->latitude && $restaurant->longitude) {
+            $distance = $this->calculateDistance($restaurant->latitude, $restaurant->longitude, $deliveryLat, $deliveryLng);
+        }
+
+        $freeDeliveryThreshold = DeliveryChargeSetting::getFreeDeliveryThreshold($restaurant->id, $deliveryLat, $deliveryLng);
+        if ($freeDeliveryThreshold !== null && $subtotal >= (float) $freeDeliveryThreshold) {
+            return 0.0;
+        }
+
+        return round((float) DeliveryChargeSetting::getDeliveryCharge($distance), 2);
+    }
+
+    private function calculateDistance($lat1, $lon1, $lat2, $lon2): float
+    {
+        $theta = $lon1 - $lon2;
+        $dist = sin(deg2rad($lat1)) * sin(deg2rad($lat2)) + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * cos(deg2rad($theta));
+        $dist = acos($dist);
+        $dist = rad2deg($dist);
+        $miles = $dist * 60 * 1.1515;
+        $kilometers = $miles * 1.609344;
+
+        return round($kilometers, 2);
+    }
+
+    private function generateOrderNumber()
+    {
+        $prefix = 'ORD';
+        $date = now()->format('Ymd');
+        $random = mt_rand(1000, 9999);
+        $orderNumber = $prefix . $date . $random;
+
+        while (Order::where('order_number', $orderNumber)->exists()) {
+            $random = mt_rand(1000, 9999);
+            $orderNumber = $prefix . $date . $random;
+        }
+
+        return $orderNumber;
+    }
+
+    private function resolveSelectedOption(array $options, ?array $selected): ?array
+    {
+        if (!$selected || empty($selected['name'])) {
+            return null;
+        }
+
+        return collect($options)
+            ->filter(fn ($option) => filter_var($option['is_available'] ?? true, FILTER_VALIDATE_BOOLEAN))
+            ->firstWhere('name', $selected['name']);
+    }
+
+    private function resolveSelectedAddOns(array $options, array $selected): array
+    {
+        $names = collect($selected)->pluck('name')->filter()->all();
+
+        return collect($options)
+            ->filter(fn ($option) => filter_var($option['is_available'] ?? true, FILTER_VALIDATE_BOOLEAN))
+            ->filter(fn ($option) => in_array($option['name'] ?? null, $names, true))
+            ->values()
+            ->all();
+    }
+
+    private function createGatewayPayment(Order $order, string $requestedMethod): array
+    {
+        $gatewayEnabled = filter_var(AppSetting::getValue('payment_gateway_enabled', '1'), FILTER_VALIDATE_BOOLEAN);
+        if (!$gatewayEnabled) {
+            throw new \RuntimeException('Online payments are currently disabled in admin settings.');
+        }
+
+        $customerGateways = GatewayRegistry::customerSelectablePaymentProviders();
+        $enabledGateways = json_decode((string) AppSetting::getValue('enabled_payment_gateways', '[]'), true);
+        $enabledGateways = collect(is_array($enabledGateways) ? $enabledGateways : [])
+            ->map(fn ($gateway) => strtolower((string) $gateway))
+            ->filter(fn ($gateway) => array_key_exists($gateway, $customerGateways))
+            ->values();
+
+        if ($enabledGateways->isEmpty()) {
+            $fallbackGateway = strtolower((string) AppSetting::getValue('payment_gateway_provider', 'razorpay'));
+            if (array_key_exists($fallbackGateway, $customerGateways)) {
+                $enabledGateways->push($fallbackGateway);
+            }
+        }
+
+        $requestedGateway = strtolower($requestedMethod);
+        $provider = array_key_exists($requestedGateway, $customerGateways)
+            ? $requestedGateway
+            : strtolower(AppSetting::getValue('payment_gateway_provider', 'razorpay'));
+
+        if (! $enabledGateways->contains($provider)) {
+            throw new \RuntimeException(GatewayRegistry::providerLabel($provider).' is currently disabled by admin settings.');
+        }
+
+        return match ($provider) {
+            'stripe' => $this->createStripePayment($order),
+            'razorpay' => $this->createRazorpayPayment($order),
+            'cashfree' => $this->createCashfreePayment($order),
+            'paystack' => $this->createPaystackPayment($order),
+            'mollie' => $this->createMolliePayment($order),
+            'mercadopago' => $this->createMercadoPagoPayment($order),
+            'sslcommerz' => $this->createSslcommerzPayment($order),
+            'senangpay' => $this->createSenangpayPayment($order),
+            'bkash' => $this->createBkashPayment($order),
+            'skrill' => $this->createSkrillPayment($order),
+            default => throw new \RuntimeException('Unsupported payment gateway provider: ' . $provider),
+        };
+    }
+
+    private function createStripePayment(Order $order): array
+    {
+        $paymentGatewayService = app(PaymentGatewayService::class);
+        $session = $paymentGatewayService->createStripeCheckoutSession(
+            $order,
+            route('payment.stripe.success', $order) . '?session_id={CHECKOUT_SESSION_ID}',
+            route('payment.stripe.cancel', $order),
+        );
+
+        return [
+            'provider' => 'stripe',
+            'redirect_url' => $session->url,
+            'session_id' => $session->id,
+        ];
+    }
+
+    private function createRazorpayPayment(Order $order): array
+    {
+        $key = AppSetting::getValue('razorpay_key', config('services.razorpay.key'));
+        $secret = AppSetting::getValue('razorpay_secret', config('services.razorpay.secret'));
+        $currency = strtoupper(AppSetting::getValue('currency_code', 'INR') ?: 'INR');
+
+        if (!$key || !$secret) {
+            throw new \RuntimeException('Razorpay is not configured in admin settings.');
+        }
+
+        $response = Http::withBasicAuth($key, $secret)
+            ->acceptJson()
+            ->asJson()
+            ->post('https://api.razorpay.com/v1/orders', [
+                'receipt' => 'order_' . $order->order_number,
+                'amount' => (int) round($order->total * 100),
+                'currency' => $currency,
+                'payment_capture' => 1,
+            ]);
+
+        if ($response->failed()) {
+            throw new \RuntimeException('Unable to create Razorpay order.');
+        }
+
+        $payload = $response->json();
+
+        return [
+            'provider' => 'razorpay',
+            'key' => $key,
+            'order_id' => $payload['id'],
+            'amount' => $payload['amount'],
+            'currency' => $payload['currency'] ?? 'INR',
+            'name' => AppSetting::getValue('app_name', config('app.name', 'App')),
+            'description' => 'Food order payment',
+            'prefill' => [
+                'name' => $order->customer_name,
+                'email' => optional($order->customer)->email,
+                'contact' => $order->customer_phone,
+            ],
+            'theme' => [
+                'color' => AppSetting::getValue('primary_color', '#EF4F5F'),
+            ],
+        ];
+    }
+
+    private function createCashfreePayment(Order $order): array
+    {
+        $clientId = AppSetting::getValue('cashfree_client_id', AppSetting::getValue('cashfree_key', config('services.cashfree.client_id')));
+        $clientSecret = AppSetting::getValue('cashfree_client_secret', AppSetting::getValue('cashfree_secret', config('services.cashfree.client_secret')));
+        $apiVersion = config('services.cashfree.api_version', '2022-09-01');
+        $mode = AppSetting::getValue('cashfree_mode', 'test');
+
+        if (!$clientId || !$clientSecret) {
+            throw new \RuntimeException('Cashfree is not configured in admin settings.');
+        }
+
+        $currency = strtoupper(AppSetting::getValue('currency_code', 'INR') ?: 'INR');
+        $cashfreeOrderId = 'ORDER_' . $order->id . '_' . time();
+        $response = Http::withHeaders([
+            'x-api-version' => $apiVersion,
+            'x-client-id' => $clientId,
+            'x-client-secret' => $clientSecret,
+        ])->post($this->cashfreeBaseUrl() . '/pg/orders', [
+            'order_id' => $cashfreeOrderId,
+            'order_amount' => round((float) $order->total, 2),
+            'order_currency' => $currency,
+            'customer_details' => [
+                'customer_id' => 'CUST_' . $order->customer_id,
+                'customer_email' => optional($order->customer)->email ?? '',
+                'customer_phone' => $order->customer_phone,
+                'customer_name' => $order->customer_name,
+            ],
+        ]);
+
+        if ($response->failed()) {
+            throw new \RuntimeException('Unable to create Cashfree order.');
+        }
+
+        $payload = $response->json();
+
+        return [
+            'provider' => 'cashfree',
+            'order_id' => $payload['order_id'] ?? $cashfreeOrderId,
+            'payment_session_id' => $payload['payment_session_id'] ?? null,
+            'environment' => $mode === 'test' ? 'sandbox' : 'production',
+        ];
+    }
+
+    private function createPaystackPayment(Order $order): array
+    {
+        $secretKey = AppSetting::getValue('paystack_secret_key');
+        $currency = strtoupper(AppSetting::getValue('currency_code', 'NGN') ?: 'NGN');
+
+        if (!$secretKey) {
+            throw new \RuntimeException('Paystack is not configured in admin settings.');
+        }
+
+        $reference = 'PAYSTACK_' . $order->order_number . '_' . time();
+        $response = Http::withToken($secretKey)
+            ->acceptJson()
+            ->asJson()
+            ->post('https://api.paystack.co/transaction/initialize', [
+                'email' => optional($order->customer)->email ?: 'customer' . $order->customer_id . '@example.com',
+                'amount' => (int) round($order->total * 100),
+                'currency' => $currency,
+                'reference' => $reference,
+                'callback_url' => route('payment.web.return', ['provider' => 'paystack', 'order' => $order]),
+                'metadata' => [
+                    'order_id' => $order->id,
+                    'order_number' => $order->order_number,
+                ],
+            ]);
+
+        if ($response->failed()) {
+            throw new \RuntimeException('Unable to create Paystack payment.');
+        }
+
+        $payload = $response->json('data') ?? [];
+        $order->update(['payment_id' => $reference]);
+
+        return [
+            'provider' => 'paystack',
+            'redirect_url' => $payload['authorization_url'] ?? null,
+            'reference' => $reference,
+        ];
+    }
+
+    private function createMolliePayment(Order $order): array
+    {
+        $apiKey = AppSetting::getValue('mollie_key');
+        $currency = strtoupper(AppSetting::getValue('currency_code', 'EUR') ?: 'EUR');
+        $connected = $this->connectedSellerAccount($order, 'mollie');
+
+        if (!$apiKey && !$connected) {
+            throw new \RuntimeException('Mollie is not configured in admin settings.');
+        }
+
+        $molliePayload = [
+            'amount' => [
+                'currency' => $currency,
+                'value' => number_format((float) $order->total, AppSetting::currencyDecimals(), '.', ''),
+            ],
+            'description' => 'Order #' . $order->order_number,
+            'redirectUrl' => route('payment.web.return', ['provider' => 'mollie', 'order' => $order]),
+            'metadata' => [
+                'order_id' => (string) $order->id,
+                'order_number' => (string) $order->order_number,
+            ],
+        ];
+
+        $token = $apiKey;
+        if ($connected) {
+            $token = $connected->access_token;
+            $fee = $this->platformCommissionFee($order);
+            if ($fee > 0) {
+                $molliePayload['applicationFee'] = [
+                    'amount' => ['currency' => $currency, 'value' => number_format($fee, 2, '.', '')],
+                    'description' => 'Platform commission for order #' . $order->order_number,
+                ];
+            }
+        }
+
+        $response = Http::withToken($token)
+            ->acceptJson()
+            ->asJson()
+            ->post('https://api.mollie.com/v2/payments', $molliePayload);
+
+        if ($response->failed()) {
+            throw new \RuntimeException('Unable to create Mollie payment.');
+        }
+
+        $payload = $response->json();
+        $order->update(['payment_id' => $payload['id'] ?? null]);
+
+        return [
+            'provider' => 'mollie',
+            'redirect_url' => data_get($payload, '_links.checkout.href'),
+            'payment_id' => $payload['id'] ?? null,
+        ];
+    }
+
+    private function createMercadoPagoPayment(Order $order): array
+    {
+        $accessToken = AppSetting::getValue('mercadopago_access_token');
+        $currency = strtoupper(AppSetting::getValue('currency_code', 'BRL') ?: 'BRL');
+        $mode = AppSetting::getValue('mercadopago_mode', 'test');
+        $connected = $this->connectedSellerAccount($order, 'mercadopago');
+
+        if (!$accessToken && !$connected) {
+            throw new \RuntimeException('Mercado Pago is not configured in admin settings.');
+        }
+
+        $mpPayload = [
+            'items' => [[
+                'title' => 'Order #' . $order->order_number,
+                'quantity' => 1,
+                'currency_id' => $currency,
+                'unit_price' => round((float) $order->total, AppSetting::currencyDecimals()),
+            ]],
+            'external_reference' => (string) $order->id,
+            'back_urls' => [
+                'success' => route('payment.web.return', ['provider' => 'mercadopago', 'order' => $order]),
+                'failure' => route('payment.web.cancel', ['provider' => 'mercadopago', 'order' => $order]),
+                'pending' => route('payment.web.return', ['provider' => 'mercadopago', 'order' => $order]),
+            ],
+            'auto_return' => 'approved',
+            'notification_url' => route('payment.web.return', ['provider' => 'mercadopago', 'order' => $order]),
+        ];
+
+        $token = $accessToken;
+        if ($connected) {
+            $token = $connected->access_token;
+            $fee = $this->platformCommissionFee($order);
+            if ($fee > 0) {
+                $mpPayload['marketplace_fee'] = round($fee, 2);
+            }
+        }
+
+        $response = Http::withToken($token)
+            ->acceptJson()
+            ->asJson()
+            ->post('https://api.mercadopago.com/checkout/preferences', $mpPayload);
+
+        if ($response->failed()) {
+            throw new \RuntimeException('Unable to create Mercado Pago payment.');
+        }
+
+        $payload = $response->json();
+
+        return [
+            'provider' => 'mercadopago',
+            'redirect_url' => $mode === 'live'
+                ? ($payload['init_point'] ?? null)
+                : ($payload['sandbox_init_point'] ?? $payload['init_point'] ?? null),
+            'preference_id' => $payload['id'] ?? null,
+        ];
+    }
+
+    private function createSslcommerzPayment(Order $order): array
+    {
+        $storeId = AppSetting::getValue('sslcommerz_store_id');
+        $storePassword = AppSetting::getValue('sslcommerz_store_password');
+        $mode = AppSetting::getValue('sslcommerz_mode', 'test');
+
+        if (!$storeId || !$storePassword) {
+            throw new \RuntimeException('SSLCommerz is not configured in admin settings.');
+        }
+
+        $tranId = 'SSLC_' . $order->order_number . '_' . time();
+        $response = Http::asForm()->post($this->sslcommerzBaseUrl($mode) . '/gwprocess/v4/api.php', [
+            'store_id' => $storeId,
+            'store_passwd' => $storePassword,
+            'total_amount' => round((float) $order->total, 2),
+            'currency' => strtoupper(AppSetting::getValue('currency_code', 'BDT') ?: 'BDT'),
+            'tran_id' => $tranId,
+            'success_url' => route('payment.web.return', ['provider' => 'sslcommerz', 'order' => $order]),
+            'fail_url' => route('payment.web.cancel', ['provider' => 'sslcommerz', 'order' => $order]),
+            'cancel_url' => route('payment.web.cancel', ['provider' => 'sslcommerz', 'order' => $order]),
+            'cus_name' => $order->customer_name ?: 'Customer',
+            'cus_email' => optional($order->customer)->email ?: 'customer' . $order->customer_id . '@example.com',
+            'cus_add1' => $order->delivery_address ?: 'N/A',
+            'cus_phone' => $order->customer_phone ?: '01700000000',
+            'shipping_method' => 'NO',
+            'product_name' => 'Order #' . $order->order_number,
+            'product_category' => 'General',
+            'product_profile' => 'general',
+        ]);
+
+        if ($response->failed()) {
+            throw new \RuntimeException('Unable to create SSLCommerz payment.');
+        }
+
+        $payload = $response->json();
+        if (strtoupper((string) ($payload['status'] ?? '')) !== 'SUCCESS' || empty($payload['GatewayPageURL'])) {
+            throw new \RuntimeException('SSLCommerz did not return a payment gateway URL: ' . ($payload['failedreason'] ?? 'unknown error'));
+        }
+
+        $order->update(['payment_id' => $tranId]);
+
+        return [
+            'provider' => 'sslcommerz',
+            'redirect_url' => $payload['GatewayPageURL'],
+            'tran_id' => $tranId,
+        ];
+    }
+
+    private function createSenangpayPayment(Order $order): array
+    {
+        $merchantId = AppSetting::getValue('senangpay_merchant_id');
+        $secretKey = AppSetting::getValue('senangpay_secret_key');
+
+        if (!$merchantId || !$secretKey) {
+            throw new \RuntimeException('SenangPay is not configured in admin settings.');
+        }
+
+        $orderId = 'SP-' . $order->order_number . '-' . time();
+        $amount = number_format((float) $order->total, 2, '.', '');
+        $detail = Str::limit('Order #' . $order->order_number, 95, '');
+        // senangPay hash = HMAC-SHA256(secretKey, secretKey . detail . amount . order_id)
+        $hash = hash_hmac('sha256', $secretKey . $detail . $amount . $orderId, $secretKey);
+
+        $order->update(['payment_id' => $orderId]);
+
+        $redirectUrl = 'https://app.senangpay.my/payment/' . $merchantId . '?' . http_build_query([
+            'detail' => $detail,
+            'amount' => $amount,
+            'order_id' => $orderId,
+            'hash' => $hash,
+            'name' => $order->customer_name ?: 'Customer',
+            'email' => optional($order->customer)->email ?: '',
+            'phone' => $order->customer_phone ?: '',
+        ]);
+
+        return [
+            'provider' => 'senangpay',
+            'redirect_url' => $redirectUrl,
+            'order_id' => $orderId,
+        ];
+    }
+
+    private function createBkashPayment(Order $order): array
+    {
+        $token = $this->bkashGrantToken();
+
+        $response = Http::withHeaders([
+            'Authorization' => $token,
+            'X-App-Key' => AppSetting::getValue('bkash_app_key'),
+        ])->acceptJson()->asJson()->post($this->bkashBaseUrl() . '/tokenized/checkout/create', [
+            'mode' => '0011',
+            'payerReference' => (string) $order->customer_id,
+            'callbackURL' => route('payment.web.return', ['provider' => 'bkash', 'order' => $order]),
+            'amount' => number_format((float) $order->total, 2, '.', ''),
+            'currency' => 'BDT',
+            'intent' => 'sale',
+            'merchantInvoiceNumber' => $order->order_number . '-' . time(),
+        ]);
+
+        if ($response->failed()) {
+            throw new \RuntimeException('Unable to create bKash payment.');
+        }
+
+        $payload = $response->json();
+        if (empty($payload['bkashURL']) || empty($payload['paymentID'])) {
+            throw new \RuntimeException('bKash did not return a payment URL: ' . ($payload['statusMessage'] ?? 'unknown error'));
+        }
+
+        $order->update(['payment_id' => $payload['paymentID']]);
+
+        return [
+            'provider' => 'bkash',
+            'redirect_url' => $payload['bkashURL'],
+            'payment_id' => $payload['paymentID'],
+        ];
+    }
+
+    private function createSkrillPayment(Order $order): array
+    {
+        $merchantEmail = AppSetting::getValue('skrill_merchant_email');
+
+        if (!$merchantEmail) {
+            throw new \RuntimeException('Skrill is not configured in admin settings.');
+        }
+
+        $transactionId = 'SKRILL_' . $order->order_number . '_' . time();
+        $response = Http::asForm()->post('https://pay.skrill.com/api/prepare', [
+            'pay_to_email' => $merchantEmail,
+            'amount' => number_format((float) $order->total, 2, '.', ''),
+            'currency' => strtoupper(AppSetting::getValue('currency_code', 'EUR') ?: 'EUR'),
+            'transaction_id' => $transactionId,
+            'return_url' => route('payment.web.return', ['provider' => 'skrill', 'order' => $order]),
+            'cancel_url' => route('payment.web.cancel', ['provider' => 'skrill', 'order' => $order]),
+            'status_url' => route('payment.web.return', ['provider' => 'skrill', 'order' => $order]),
+            'language' => 'EN',
+            'detail1_description' => 'Order #' . $order->order_number,
+            'detail1_text' => number_format((float) $order->total, 2, '.', ''),
+        ]);
+
+        if ($response->failed()) {
+            throw new \RuntimeException('Unable to create Skrill payment.');
+        }
+
+        // Skrill's Prepare Checkout API returns XML with a <sid> element on success.
+        $sid = null;
+        if (preg_match('/<sid>(.*?)<\/sid>/', $response->body(), $matches)) {
+            $sid = $matches[1];
+        }
+
+        if (!$sid) {
+            throw new \RuntimeException('Skrill did not return a session ID: ' . $response->body());
+        }
+
+        $order->update(['payment_id' => $transactionId]);
+
+        return [
+            'provider' => 'skrill',
+            'redirect_url' => 'https://pay.skrill.com/?sid=' . urlencode($sid),
+            'transaction_id' => $transactionId,
+        ];
+    }
+
+    private function verifyGatewayPayment(Order $order, array $validated): string
+    {
+        $paymentMethod = strtolower($validated['payment_method']);
+
+        if ($paymentMethod === 'razorpay') {
+            $secret = AppSetting::getValue('razorpay_secret', config('services.razorpay.secret'));
+            if (!$secret) {
+                throw new \RuntimeException('Razorpay is not configured.');
+            }
+
+            $payload = $validated['razorpay_order_id'] . '|' . $validated['payment_id'];
+            $expectedSignature = hash_hmac('sha256', $payload, $secret);
+            if (!hash_equals($expectedSignature, $validated['razorpay_signature'])) {
+                throw new \RuntimeException('Payment signature verification failed.');
+            }
+
+            return $validated['payment_id'];
+        }
+
+        if ($paymentMethod === 'stripe') {
+            $stripeSecret = AppSetting::getValue('stripe_secret', config('services.stripe.secret'));
+            if (!$stripeSecret) {
+                throw new \RuntimeException('Stripe is not configured.');
+            }
+
+            Stripe::setApiKey($stripeSecret);
+            $paymentIntent = PaymentIntent::retrieve($validated['stripe_payment_intent_id']);
+
+            if (!in_array($paymentIntent->status, ['succeeded', 'processing'], true)) {
+                throw new \RuntimeException('Stripe payment was not successful. Status: ' . $paymentIntent->status);
+            }
+
+            if ((int) $paymentIntent->amount !== (int) round($order->total * 100)) {
+                throw new \RuntimeException('Payment amount does not match order total.');
+            }
+
+            return $validated['stripe_payment_intent_id'];
+        }
+
+        if ($paymentMethod === 'cashfree') {
+            $clientId = AppSetting::getValue('cashfree_client_id', AppSetting::getValue('cashfree_key', config('services.cashfree.client_id')));
+            $clientSecret = AppSetting::getValue('cashfree_client_secret', AppSetting::getValue('cashfree_secret', config('services.cashfree.client_secret')));
+            $apiVersion = config('services.cashfree.api_version', '2022-09-01');
+
+            if (!$clientId || !$clientSecret) {
+                throw new \RuntimeException('Cashfree is not configured.');
+            }
+
+            $expectedPrefix = 'ORDER_' . $order->id . '_';
+            if (!str_starts_with($validated['payment_id'], $expectedPrefix)) {
+                throw new \RuntimeException('Cashfree order does not match this checkout.');
+            }
+
+            $response = null;
+            $cashfreeOrder = [];
+            for ($attempt = 0; $attempt < 4; $attempt++) {
+                $response = Http::withHeaders([
+                    'x-api-version' => $apiVersion,
+                    'x-client-id' => $clientId,
+                    'x-client-secret' => $clientSecret,
+                ])->get($this->cashfreeBaseUrl() . '/pg/orders/' . $validated['payment_id']);
+
+                if ($response->successful()) {
+                    $cashfreeOrder = $response->json();
+                    if (strtoupper((string) ($cashfreeOrder['order_status'] ?? '')) === 'PAID') {
+                        break;
+                    }
+                }
+
+                if ($attempt < 3) {
+                    usleep(750000);
+                }
+            }
+
+            if (!$response || $response->failed()) {
+                throw new \RuntimeException('Unable to verify Cashfree payment.');
+            }
+
+            $cashfreeStatus = strtoupper((string) ($cashfreeOrder['order_status'] ?? 'UNKNOWN'));
+            if ($cashfreeStatus !== 'PAID') {
+                throw new \RuntimeException('Cashfree payment is not confirmed yet. Status: ' . $cashfreeStatus . '.');
+            }
+
+            $paymentsResponse = Http::withHeaders([
+                'x-api-version' => $apiVersion,
+                'x-client-id' => $clientId,
+                'x-client-secret' => $clientSecret,
+            ])->get($this->cashfreeBaseUrl() . '/pg/orders/' . $validated['payment_id'] . '/payments');
+            $payments = $paymentsResponse->successful() ? $paymentsResponse->json() : [];
+            if (isset($payments['payments'])) {
+                $payments = $payments['payments'];
+            }
+            $successfulPayment = collect($payments)->first(
+                fn ($payment) => strtoupper((string) ($payment['payment_status'] ?? '')) === 'SUCCESS'
+            );
+
+            $reportedAmount = $successfulPayment['payment_amount']
+                ?? $cashfreeOrder['order_amount']
+                ?? null;
+            if ($reportedAmount === null) {
+                throw new \RuntimeException('Cashfree did not return the paid amount for verification.');
+            }
+
+            $paidMinor = (int) round(((float) $reportedAmount) * 100);
+            $expectedMinor = (int) round(((float) $order->total) * 100);
+            if ($paidMinor !== $expectedMinor) {
+                Log::warning('Cashfree paid amount mismatch', [
+                    'order_id' => $order->id,
+                    'cashfree_order_id' => $validated['payment_id'],
+                    'paid_amount' => $reportedAmount,
+                    'expected_amount' => $order->total,
+                ]);
+            }
+
+            return $successfulPayment['cf_payment_id'] ?? $validated['payment_id'];
+        }
+
+        if ($paymentMethod === 'paystack') {
+            $secretKey = AppSetting::getValue('paystack_secret_key');
+            if (!$secretKey) {
+                throw new \RuntimeException('Paystack is not configured.');
+            }
+
+            $reference = $validated['payment_id'];
+            $response = Http::withToken($secretKey)
+                ->acceptJson()
+                ->get('https://api.paystack.co/transaction/verify/' . $reference);
+
+            if ($response->failed()) {
+                throw new \RuntimeException('Unable to verify Paystack payment.');
+            }
+
+            $payment = $response->json('data') ?? [];
+            if (($payment['status'] ?? null) !== 'success') {
+                throw new \RuntimeException('Paystack payment was not successful.');
+            }
+
+            return $payment['reference'] ?? $reference;
+        }
+
+        if ($paymentMethod === 'mollie') {
+            $apiKey = AppSetting::getValue('mollie_key');
+            $paymentId = $order->payment_id ?: $validated['payment_id'];
+
+            if (!$apiKey || !$paymentId) {
+                throw new \RuntimeException('Mollie is not configured.');
+            }
+
+            $response = Http::withToken($apiKey)
+                ->acceptJson()
+                ->get('https://api.mollie.com/v2/payments/' . $paymentId);
+
+            if ($response->failed()) {
+                throw new \RuntimeException('Unable to verify Mollie payment.');
+            }
+
+            $payment = $response->json();
+            if (($payment['status'] ?? null) !== 'paid') {
+                throw new \RuntimeException('Mollie payment is not completed yet.');
+            }
+
+            return $payment['id'] ?? $paymentId;
+        }
+
+        if ($paymentMethod === 'mercadopago') {
+            $accessToken = AppSetting::getValue('mercadopago_access_token');
+            $paymentId = $validated['payment_id'];
+
+            if (!$accessToken || !$paymentId) {
+                throw new \RuntimeException('Mercado Pago is not configured.');
+            }
+
+            $response = Http::withToken($accessToken)
+                ->acceptJson()
+                ->get('https://api.mercadopago.com/v1/payments/' . $paymentId);
+
+            if ($response->failed()) {
+                throw new \RuntimeException('Unable to verify Mercado Pago payment.');
+            }
+
+            $payment = $response->json();
+            if (!in_array($payment['status'] ?? null, ['approved', 'authorized'], true)) {
+                throw new \RuntimeException('Mercado Pago payment is not approved.');
+            }
+
+            return (string) ($payment['id'] ?? $paymentId);
+        }
+
+        if ($paymentMethod === 'sslcommerz') {
+            $storeId = AppSetting::getValue('sslcommerz_store_id');
+            $storePassword = AppSetting::getValue('sslcommerz_store_password');
+            $valId = $validated['val_id'] ?? null;
+
+            if (!$storeId || !$storePassword || !$valId) {
+                throw new \RuntimeException('SSLCommerz is not configured or missing a validation ID.');
+            }
+
+            $mode = AppSetting::getValue('sslcommerz_mode', 'test');
+            $response = Http::get($this->sslcommerzBaseUrl($mode) . '/validator/api/validationserverAPI.php', [
+                'val_id' => $valId,
+                'store_id' => $storeId,
+                'store_passwd' => $storePassword,
+                'format' => 'json',
+            ]);
+
+            if ($response->failed()) {
+                throw new \RuntimeException('Unable to verify SSLCommerz payment.');
+            }
+
+            $payment = $response->json();
+            if (!in_array(strtoupper((string) ($payment['status'] ?? '')), ['VALID', 'VALIDATED'], true)) {
+                throw new \RuntimeException('SSLCommerz payment is not valid. Status: ' . ($payment['status'] ?? 'unknown'));
+            }
+
+            if (($payment['tran_id'] ?? null) !== $order->payment_id) {
+                throw new \RuntimeException('SSLCommerz transaction does not match this order.');
+            }
+
+            return $payment['bank_tran_id'] ?? $payment['tran_id'] ?? $order->payment_id;
+        }
+
+        if ($paymentMethod === 'senangpay') {
+            $merchantId = AppSetting::getValue('senangpay_merchant_id');
+            $secretKey = AppSetting::getValue('senangpay_secret_key');
+            $orderId = $validated['payment_id'] ?? $order->payment_id;
+
+            if (!$merchantId || !$secretKey || !$orderId) {
+                throw new \RuntimeException('SenangPay is not configured or missing an order reference.');
+            }
+
+            $hash = md5($merchantId . $secretKey . $orderId);
+            $response = Http::get('https://app.senangpay.my/apiv1/query_transaction_status', [
+                'merchant_id' => $merchantId,
+                'transaction_reference' => $orderId,
+                'hash' => $hash,
+            ]);
+
+            if ($response->failed()) {
+                throw new \RuntimeException('Unable to verify SenangPay payment.');
+            }
+
+            $payload = $response->json();
+            $status = (string) data_get($payload, 'data.status', data_get($payload, 'status'));
+            if ($status !== '1') {
+                throw new \RuntimeException('SenangPay payment was not successful. Status: ' . $status);
+            }
+
+            return data_get($payload, 'data.transaction_reference', $orderId);
+        }
+
+        if ($paymentMethod === 'bkash') {
+            $paymentId = $validated['payment_id'] ?? $order->payment_id;
+
+            if (!$paymentId) {
+                throw new \RuntimeException('bKash payment ID is missing.');
+            }
+
+            $token = $this->bkashGrantToken();
+            $response = Http::withHeaders([
+                'Authorization' => $token,
+                'X-App-Key' => AppSetting::getValue('bkash_app_key'),
+            ])->acceptJson()->asJson()->post($this->bkashBaseUrl() . '/tokenized/checkout/execute', [
+                'paymentID' => $paymentId,
+            ]);
+
+            if ($response->failed()) {
+                throw new \RuntimeException('Unable to execute bKash payment.');
+            }
+
+            $payload = $response->json();
+            $status = $payload['transactionStatus'] ?? null;
+
+            if ($status !== 'Completed') {
+                // Payment may already have been executed once (e.g. duplicate callback) — check status directly.
+                $statusResponse = Http::withHeaders([
+                    'Authorization' => $token,
+                    'X-App-Key' => AppSetting::getValue('bkash_app_key'),
+                ])->acceptJson()->asJson()->post($this->bkashBaseUrl() . '/tokenized/checkout/payment/status', [
+                    'paymentID' => $paymentId,
+                ]);
+                $payload = $statusResponse->successful() ? $statusResponse->json() : $payload;
+                $status = $payload['transactionStatus'] ?? $status;
+            }
+
+            if ($status !== 'Completed') {
+                throw new \RuntimeException('bKash payment is not completed. Status: ' . ($status ?? 'unknown'));
+            }
+
+            return $payload['trxID'] ?? $paymentId;
+        }
+
+        if ($paymentMethod === 'skrill') {
+            $merchantEmail = AppSetting::getValue('skrill_merchant_email');
+            $apiPassword = AppSetting::getValue('skrill_secret_word');
+            $transactionId = $validated['payment_id'] ?? $order->payment_id;
+
+            if (!$merchantEmail || !$apiPassword || !$transactionId) {
+                throw new \RuntimeException('Skrill is not configured or missing a transaction reference.');
+            }
+
+            $response = Http::asForm()->post('https://www.skrill.com/app/query.pl', [
+                'email' => $merchantEmail,
+                'password' => md5($apiPassword),
+                'action' => 'status_trn',
+                'trn_id' => $transactionId,
+            ]);
+
+            if ($response->failed()) {
+                throw new \RuntimeException('Unable to verify Skrill payment.');
+            }
+
+            $body = trim($response->body());
+            // MQI status_trn returns a plain-text status code: 2 = processed/success.
+            if ($body !== '2') {
+                throw new \RuntimeException('Skrill payment is not confirmed yet. Status: ' . $body);
+            }
+
+            return $transactionId;
+        }
+
+        throw new \RuntimeException('Unsupported payment verification method.');
+    }
+
+    private function markOrderAsPaid(Order $order, string $paymentId, string $paymentMethod): void
+    {
+        DB::transaction(function () use ($order, $paymentId, $paymentMethod) {
+            $lockedOrder = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
+            if ($lockedOrder->payment_status === 'success') {
+                return;
+            }
+
+            $lockedOrder->update([
+                'payment_status' => 'success',
+                'payment_id' => $paymentId,
+                'payment_method' => $paymentMethod,
+                'online_payment_verified_at' => now(),
+            ]);
+
+            Transaction::firstOrCreate(
+                [
+                    'order_id' => $lockedOrder->id,
+                    'transaction_id' => $paymentId,
+                ],
+                [
+                    'user_id' => Auth::id(),
+                    'amount' => (float) $lockedOrder->total,
+                    'type' => 'payment',
+                    'status' => 'success',
+                    'payment_method' => $paymentMethod,
+                ]
+            );
+        });
+    }
+
+    private function payWithWallet(Order $order): void
+    {
+        DB::transaction(function () use ($order) {
+            $lockedOrder = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
+            if ($lockedOrder->payment_status === 'success') {
+                return;
+            }
+
+            $wallet = Wallet::where('user_id', Auth::id())->lockForUpdate()->first();
+            if (!$wallet || $wallet->balance < (float) $lockedOrder->total) {
+                throw new \RuntimeException('Insufficient wallet balance.');
+            }
+
+            $wallet->decrement('balance', (float) $lockedOrder->total);
+            $wallet->refresh();
+
+            WalletTransaction::create([
+                'wallet_id' => $wallet->id,
+                'user_id' => Auth::id(),
+                'type' => 'debit',
+                'amount' => (float) $lockedOrder->total,
+                'balance_after' => (float) $wallet->balance,
+                'reference_type' => 'order',
+                'reference_id' => $lockedOrder->id,
+                'description' => "Order #{$lockedOrder->order_number}",
+            ]);
+
+            $lockedOrder->update([
+                'payment_status' => 'success',
+                'payment_id' => 'wallet_' . $lockedOrder->id,
+                'online_payment_verified_at' => now(),
+            ]);
+        });
+    }
+
+    private function clearCheckoutState(): void
+    {
+        session()->forget(['checkout_cart', 'checkout_restaurant_id', 'checkout_subtotal']);
+    }
+
+    private function broadcastOrder(Order $order): void
+    {
+        app(OrderReleaseService::class)->releaseToRestaurant($order);
+    }
+
+    private function notifyRestaurantAboutNewOrder(Order $order): void
+    {
+        $order->loadMissing(['restaurant.owner', 'customer']);
+        $restaurant = $order->restaurant;
+        if (! $restaurant) {
+            return;
+        }
+
+        $title = 'New order received';
+        $body = "Order #{$order->order_number} has been placed for your store.";
+        $items = is_array($order->items) ? $order->items : json_decode((string) $order->items, true);
+        $payload = [
+            'type' => 'NEW_ORDER',
+            'role' => 'restaurant',
+            'timer_duration' => '30',
+            'order_id' => (string) $order->id,
+            'order_number' => (string) $order->order_number,
+            'restaurant_id' => (string) $order->restaurant_id,
+            'restaurant_name' => (string) $restaurant->name,
+            'pickup' => (string) $restaurant->address,
+            'customer_name' => (string) ($order->customer_name ?? $order->customer?->name ?? 'Guest'),
+            'customer_phone' => (string) ($order->customer_phone ?? ''),
+            'delivery_address' => (string) ($order->delivery_address ?? ''),
+            'amount' => (string) $order->total,
+            'total' => (string) $order->total,
+            'items' => json_encode($items ?? []),
+            'metadata' => json_encode([
+                'pickup' => $restaurant->address,
+                'items' => $items ?? [],
+                'amount' => (float) $order->total,
+            ]),
+        ];
+
+        $recipients = collect([$restaurant->owner])
+            ->filter()
+            ->merge(
+                    RestaurantStaff::query()
+                        ->where('restaurant_id', $restaurant->id)
+                        ->where('is_active', true)
+                        ->with('user:id,fcm_token,restaurant_fcm_token')
+                        ->get()
+                    ->pluck('user')
+                    ->filter()
+            )
+            ->unique('id')
+            ->values();
+
+        foreach ($recipients as $recipient) {
+            $recipient->notify(new AppDatabaseNotification($title, $body, $payload));
+        }
+
+        (new FirebaseHelper())->sendToDevices(
+            $recipients
+                ->map(fn ($user) => $user->fcmTokenForApp('restaurant'))
+                ->filter(fn ($token) => filled($token))
+                ->unique()
+                ->values()
+                ->all(),
+            $title,
+            $body,
+            $payload
+        );
+    }
+
+    private function cashfreeBaseUrl(): string
+    {
+        return AppSetting::getValue('cashfree_mode', 'test') === 'live'
+            ? 'https://api.cashfree.com'
+            : 'https://sandbox.cashfree.com';
+    }
+
+    private function sslcommerzBaseUrl(?string $mode = null): string
+    {
+        $mode = $mode ?? AppSetting::getValue('sslcommerz_mode', 'test');
+
+        return $mode === 'live'
+            ? 'https://securepay.sslcommerz.com'
+            : 'https://sandbox.sslcommerz.com';
+    }
+
+    private function bkashBaseUrl(): string
+    {
+        return AppSetting::getValue('bkash_mode', 'test') === 'live'
+            ? 'https://tokenized.pay.bka.sh/v1.2.0-beta'
+            : 'https://tokenized.sandbox.bka.sh/v1.2.0-beta';
+    }
+
+    private function bkashGrantToken(): string
+    {
+        $appKey = AppSetting::getValue('bkash_app_key');
+        $appSecret = AppSetting::getValue('bkash_app_secret');
+        $username = AppSetting::getValue('bkash_username');
+        $password = AppSetting::getValue('bkash_password');
+
+        if (!$appKey || !$appSecret || !$username || !$password) {
+            throw new \RuntimeException('bKash is not configured in admin settings.');
+        }
+
+        $response = Http::withHeaders([
+            'username' => $username,
+            'password' => $password,
+        ])->acceptJson()->asJson()->post($this->bkashBaseUrl() . '/tokenized/checkout/token/grant', [
+            'app_key' => $appKey,
+            'app_secret' => $appSecret,
+        ]);
+
+        if ($response->failed() || !$response->json('id_token')) {
+            throw new \RuntimeException('Unable to authenticate with bKash: ' . $response->body());
+        }
+
+        return $response->json('id_token');
+    }
+
+    private function verifyHostedGatewayPayment(string $provider, Order $order, Request $request): string
+    {
+        return match (strtolower($provider)) {
+            'paystack' => $this->verifyGatewayPayment($order, [
+                'payment_method' => 'paystack',
+                'payment_id' => $request->query('reference', $order->payment_id),
+            ]),
+            'mollie' => $this->verifyGatewayPayment($order, [
+                'payment_method' => 'mollie',
+                'payment_id' => $order->payment_id,
+            ]),
+            'mercadopago' => $this->verifyGatewayPayment($order, [
+                'payment_method' => 'mercadopago',
+                'payment_id' => (string) ($request->query('payment_id')
+                    ?? $request->query('collection_id')
+                    ?? $request->input('data.id')
+                    ?? ''),
+            ]),
+            'sslcommerz' => $this->verifyGatewayPayment($order, [
+                'payment_method' => 'sslcommerz',
+                'val_id' => $request->input('val_id', $request->query('val_id')),
+            ]),
+            'senangpay' => $this->verifyGatewayPayment($order, [
+                'payment_method' => 'senangpay',
+                'payment_id' => $request->query('order_id', $order->payment_id),
+            ]),
+            'bkash' => $this->verifyGatewayPayment($order, [
+                'payment_method' => 'bkash',
+                'payment_id' => $request->query('paymentID', $order->payment_id),
+            ]),
+            'skrill' => $this->verifyGatewayPayment($order, [
+                'payment_method' => 'skrill',
+                'payment_id' => $request->query('transaction_id', $order->payment_id),
+            ]),
+            default => throw new \RuntimeException('Unsupported hosted gateway callback: ' . $provider),
+        };
+    }
+}

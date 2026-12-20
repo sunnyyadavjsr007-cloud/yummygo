@@ -1,0 +1,26 @@
+[
+    {
+        "locale": "es",
+        "name": "Spanish",
+        "native": "Spanish",
+        "flag": "ES",
+        "rtl": false,
+        "active": true
+    },
+    {
+        "locale": "hi",
+        "name": "Hindi",
+        "native": "Hindi",
+        "flag": "HI",
+        "rtl": false,
+        "active": true
+    },
+    {
+        "locale": "ur",
+        "name": "Urdu",
+        "native": "Urdu",
+        "flag": "UR",
+        "rtl": true,
+        "active": true
+    }
+]

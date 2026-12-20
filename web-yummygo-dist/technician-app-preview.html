@@ -1,0 +1,1577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>HyperDash Pro — Technician App UI & Complete Workflow</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --accent: #7C3AED;
+    --accent-soft: #F3EEFF;
+    --accent-border: #DDD6FE;
+    --emerald: #16A34A;
+    --emerald-soft: #ECFDF5;
+    --amber: #D97706;
+    --amber-soft: #FFFBEB;
+    --red: #DC2626;
+    --red-soft: #FEF2F2;
+    --ink: #0F172A;
+    --muted: #64748B;
+    --border: #E2E8F0;
+    --surface: #FFFFFF;
+    --surface-2: #F8FAFC;
+    --shadow: 0 10px 28px rgba(15, 23, 42, 0.06);
+    --shadow-lg: 0 18px 44px rgba(15, 23, 42, 0.14);
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    font-family: 'Poppins', -apple-system, BlinkMacSystemFont, sans-serif;
+    background: #F1F5F9;
+    color: var(--ink);
+    min-height: 100vh;
+  }
+
+  /* Desktop Presentation Layout */
+  .stage {
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 28px;
+    padding: 24px 18px 40px;
+    max-width: 1120px;
+    margin: 0 auto;
+  }
+
+  .controls-panel {
+    width: 300px;
+    flex-shrink: 0;
+    background: #FFFFFF;
+    border: 1.5px solid var(--border);
+    border-radius: 24px;
+    padding: 20px;
+    box-shadow: var(--shadow);
+    position: sticky;
+    top: 24px;
+  }
+  .controls-panel h1 {
+    font-size: 16px;
+    font-weight: 900;
+    margin: 0 0 4px;
+    letter-spacing: -0.3px;
+  }
+  .controls-panel p {
+    font-size: 12px;
+    color: var(--muted);
+    margin: 0 0 16px;
+    line-height: 1.45;
+  }
+  .ctrl-group-title {
+    font-size: 10.5px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.7px;
+    color: var(--muted);
+    margin: 14px 0 8px;
+  }
+  .ctrl-btn {
+    width: 100%;
+    text-align: left;
+    padding: 10px 12px;
+    margin-bottom: 7px;
+    border-radius: 14px;
+    border: 1.3px solid var(--border);
+    background: #FFFFFF;
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    transition: all .15s ease;
+  }
+  .ctrl-btn:hover { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+  .ctrl-btn.primary {
+    background: var(--accent);
+    color: #FFFFFF;
+    border-color: var(--accent);
+    box-shadow: 0 8px 20px rgba(124, 58, 237, 0.28);
+  }
+  .ctrl-btn.primary:hover { filter: brightness(1.06); }
+  .ctrl-btn.alert {
+    background: #FEF2F2;
+    color: var(--red);
+    border-color: #FECACA;
+  }
+  .ctrl-btn.alert:hover { background: #FEE2E2; }
+  .ctrl-btn.active-nav {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  /* Phone Frame */
+  .phone-shell {
+    width: 390px;
+    height: 844px;
+    background: #FFFFFF;
+    border-radius: 44px;
+    border: 8px solid #0F172A;
+    box-shadow: 0 28px 70px rgba(15, 23, 42, 0.22);
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+  }
+
+  /* Status Bar */
+  .status-bar {
+    height: 40px;
+    padding: 0 22px;
+    background: #FFFFFF;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--ink);
+    z-index: 20;
+    flex-shrink: 0;
+  }
+  .notch {
+    width: 110px;
+    height: 22px;
+    background: #0F172A;
+    border-radius: 99px;
+    position: absolute;
+    left: 50%;
+    top: 9px;
+    transform: translateX(-50%);
+  }
+
+  /* Solid Frosted Glass Card */
+  .glass-card {
+    background: linear-gradient(155deg, #FFFFFF 0%, #FAFBFD 100%);
+    border: 1.3px solid var(--border);
+    border-radius: 20px;
+    box-shadow: var(--shadow);
+  }
+  .glass-card.accent-tint {
+    background: linear-gradient(155deg, #F6F2FF 0%, #FFFFFF 100%);
+    border-color: var(--accent-border);
+  }
+  .glass-card.emerald-tint {
+    background: linear-gradient(155deg, #ECFDF5 0%, #FFFFFF 100%);
+    border-color: #BBF7D0;
+  }
+
+  /* Main Scroll Area */
+  .app-body {
+    flex: 1;
+    overflow-y: auto;
+    background: #FFFFFF;
+    padding-bottom: 96px;
+    scroll-behavior: smooth;
+  }
+  .app-body::-webkit-scrollbar { width: 0; }
+
+  .screen { display: none; animation: fadeIn .18s ease; }
+  .screen.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* Header Bar */
+  .top-header {
+    padding: 10px 16px 14px;
+    background: #FFFFFF;
+    border-bottom: 1px solid #F1F5F9;
+    position: sticky;
+    top: 0;
+    z-index: 15;
+  }
+  .row { display: flex; align-items: center; }
+  .between { justify-content: space-between; }
+  .gap-8 { gap: 8px; }
+  .gap-10 { gap: 10px; }
+  .gap-12 { gap: 12px; }
+
+  /* Online Duty Toggle Pill */
+  .duty-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px 6px 8px;
+    border-radius: 99px;
+    border: 1.4px solid #BBF7D0;
+    background: #ECFDF5;
+    color: #15803D;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: all .2s;
+  }
+  .duty-pill.offline {
+    border-color: #E2E8F0;
+    background: #F8FAFC;
+    color: var(--muted);
+  }
+  .pulse-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--emerald);
+    box-shadow: 0 0 0 4px rgba(22, 163, 74, 0.22);
+    animation: pulse 1.6s infinite;
+  }
+  .duty-pill.offline .pulse-dot {
+    background: #94A3B8;
+    box-shadow: none;
+    animation: none;
+  }
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.45); }
+    70% { box-shadow: 0 0 0 8px rgba(22, 163, 74, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0); }
+  }
+
+  .icon-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: 13px;
+    border: 1.2px solid var(--border);
+    background: #FFFFFF;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    position: relative;
+    font-size: 16px;
+  }
+  .badge-dot {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 4px;
+    border-radius: 99px;
+    background: var(--red);
+    color: #FFFFFF;
+    font-size: 10px;
+    font-weight: 900;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid #FFFFFF;
+  }
+
+  .pad { padding: 14px 16px; }
+  .sec-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 18px 0 10px;
+  }
+  .sec-title { font-size: 15px; font-weight: 900; letter-spacing: -0.2px; }
+  .sec-link { font-size: 11.5px; font-weight: 800; color: var(--accent); cursor: pointer; }
+
+  /* KPI Grid */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 9px;
+  }
+  .kpi-tile {
+    padding: 12px 10px;
+    text-align: center;
+  }
+  .kpi-val { font-size: 17px; font-weight: 900; color: var(--ink); }
+  .kpi-lbl { font-size: 10.5px; font-weight: 600; color: var(--muted); margin-top: 2px; }
+
+  /* Chips & Badges */
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 99px;
+    font-size: 10.5px;
+    font-weight: 800;
+  }
+  .chip.violet { background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent-border); }
+  .chip.green { background: var(--emerald-soft); color: #15803D; border: 1px solid #BBF7D0; }
+  .chip.amber { background: var(--amber-soft); color: #B45309; border: 1px solid #FDE68A; }
+  .chip.red { background: var(--red-soft); color: var(--red); border: 1px solid #FECACA; }
+  .chip.gray { background: #F1F5F9; color: var(--muted); border: 1px solid var(--border); }
+
+  /* Buttons */
+  .btn {
+    border: none;
+    border-radius: 15px;
+    padding: 13px 16px;
+    font-family: inherit;
+    font-size: 13.5px;
+    font-weight: 800;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: all .15s;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: #FFFFFF;
+    box-shadow: 0 8px 18px rgba(124, 58, 237, 0.25);
+  }
+  .btn-primary:hover { filter: brightness(1.05); }
+  .btn-emerald {
+    background: var(--emerald);
+    color: #FFFFFF;
+    box-shadow: 0 8px 18px rgba(22, 163, 74, 0.25);
+  }
+  .btn-outline {
+    background: #FFFFFF;
+    color: var(--ink);
+    border: 1.4px solid var(--border);
+  }
+  .btn-danger {
+    background: var(--red-soft);
+    color: var(--red);
+    border: 1.4px solid #FECACA;
+  }
+  .btn-full { width: 100%; }
+  .btn-sm { padding: 8px 12px; font-size: 12px; border-radius: 12px; }
+
+  /* Job Card */
+  .job-card {
+    padding: 14px;
+    margin-bottom: 11px;
+    cursor: pointer;
+    transition: transform .14s ease, border-color .14s;
+  }
+  .job-card:hover { border-color: var(--accent-border); }
+  .job-title { font-size: 14.5px; font-weight: 900; color: var(--ink); margin: 6px 0 3px; }
+  .job-meta { font-size: 11.5px; color: var(--muted); font-weight: 500; }
+
+  /* Floating Bottom Nav */
+  .bottom-nav {
+    position: absolute;
+    left: 14px;
+    right: 14px;
+    bottom: 14px;
+    height: 64px;
+    background: #FFFFFF;
+    border: 1.4px solid var(--border);
+    border-radius: 22px;
+    box-shadow: 0 12px 30px rgba(15, 23, 42, 0.12);
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    align-items: center;
+    padding: 0 6px;
+    z-index: 25;
+  }
+  .nav-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    cursor: pointer;
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 700;
+    padding: 6px 4px;
+    border-radius: 14px;
+    transition: all .15s;
+  }
+  .nav-item .nav-ico { font-size: 18px; line-height: 1; }
+  .nav-item.active {
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 800;
+  }
+
+  /* Realtime Notification Toast (Slides down inside phone) */
+  .rt-toast {
+    position: absolute;
+    top: 44px;
+    left: 12px;
+    right: 12px;
+    background: #FFFFFF;
+    border: 1.5px solid var(--accent-border);
+    border-radius: 20px;
+    padding: 12px 14px;
+    box-shadow: 0 18px 40px rgba(15, 23, 42, 0.22);
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    transform: translateY(-140%);
+    opacity: 0;
+    pointer-events: none;
+    transition: all .32s cubic-bezier(.22,1,.36,1);
+    cursor: pointer;
+  }
+  .rt-toast.show {
+    transform: translateY(0);
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .rt-ico {
+    width: 40px;
+    height: 40px;
+    border-radius: 14px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 19px;
+    flex-shrink: 0;
+  }
+
+  /* FULL-SCREEN INCOMING ORDER OVERLAY (Android SYSTEM_ALERT_WINDOW style) */
+  .incoming-overlay {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, #1E1B4B 0%, #312E81 48%, #0F172A 100%);
+    z-index: 80;
+    display: none;
+    flex-direction: column;
+    padding: 46px 18px 24px;
+    color: #FFFFFF;
+    animation: fadeIn .22s ease;
+  }
+  .incoming-overlay.open { display: flex; }
+  .overlay-pulse-ring {
+    width: 84px;
+    height: 84px;
+    margin: 6px auto 12px;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .overlay-pulse-ring svg {
+    position: absolute;
+    inset: 0;
+    transform: rotate(-90deg);
+  }
+  .overlay-timer-num {
+    font-size: 24px;
+    font-weight: 900;
+    color: #FFFFFF;
+  }
+  .overlay-card {
+    background: #FFFFFF;
+    color: var(--ink);
+    border-radius: 26px;
+    padding: 18px;
+    box-shadow: 0 24px 50px rgba(0, 0, 0, 0.35);
+    margin-top: 8px;
+  }
+  .overlay-payout {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--emerald-soft);
+    border: 1.4px solid #BBF7D0;
+    border-radius: 16px;
+    padding: 12px 14px;
+    margin: 12px 0;
+  }
+
+  /* Stage Stepper in Active Job */
+  .stepper {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 5px;
+    margin-bottom: 14px;
+  }
+  .step-bar {
+    height: 5px;
+    border-radius: 99px;
+    background: #E2E8F0;
+    transition: background .2s;
+  }
+  .step-bar.done { background: var(--emerald); }
+  .step-bar.now { background: var(--accent); }
+
+  /* Simulated Route Map Card */
+  .map-box {
+    height: 150px;
+    border-radius: 18px;
+    background:
+      radial-gradient(circle at 20% 30%, #EDE9FE 0%, transparent 45%),
+      radial-gradient(circle at 80% 75%, #DCFCE7 0%, transparent 45%),
+      linear-gradient(135deg, #F8FAFC 0%, #EEF2FF 100%);
+    border: 1.3px solid var(--border);
+    position: relative;
+    overflow: hidden;
+    padding: 12px;
+  }
+  .map-grid-lines {
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(to right, rgba(148,163,184,0.16) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(148,163,184,0.16) 1px, transparent 1px);
+    background-size: 26px 26px;
+  }
+  .route-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* OTP Inputs */
+  .otp-row {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin: 14px 0;
+  }
+  .otp-box {
+    width: 52px;
+    height: 58px;
+    border-radius: 15px;
+    border: 1.8px solid var(--border);
+    background: #F8FAFC;
+    font-family: inherit;
+    font-size: 22px;
+    font-weight: 900;
+    text-align: center;
+    color: var(--accent);
+    outline: none;
+  }
+  .otp-box:focus { border-color: var(--accent); background: #FFFFFF; }
+
+  /* Checklist */
+  .chk-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 0;
+    border-bottom: 1px solid #F1F5F9;
+    cursor: pointer;
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+  .chk-row:last-child { border-bottom: none; }
+  .chk-box {
+    width: 22px;
+    height: 22px;
+    border-radius: 7px;
+    border: 1.6px solid #CBD5E1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 900;
+    color: #FFFFFF;
+    flex-shrink: 0;
+  }
+  .chk-row.checked .chk-box { background: var(--emerald); border-color: var(--emerald); }
+  .chk-row.checked span { text-decoration: line-through; color: var(--muted); }
+
+  /* Photo Proof Grid */
+  .photo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+  .photo-slot {
+    border: 1.5px dashed #CBD5E1;
+    border-radius: 16px;
+    padding: 14px 10px;
+    text-align: center;
+    cursor: pointer;
+    background: #F8FAFC;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--muted);
+  }
+  .photo-slot.uploaded {
+    border-style: solid;
+    border-color: #BBF7D0;
+    background: #ECFDF5;
+    color: #15803D;
+  }
+
+  /* Modal Sheet inside Phone */
+  .sheet-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.48);
+    z-index: 90;
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .sheet-backdrop.open { display: flex; }
+  .sheet-card {
+    width: 100%;
+    background: #FFFFFF;
+    border-radius: 26px 26px 0 0;
+    padding: 16px 18px 24px;
+    max-height: 82%;
+    overflow-y: auto;
+    box-shadow: 0 -16px 40px rgba(15, 23, 42, 0.2);
+  }
+  .sheet-handle {
+    width: 42px;
+    height: 4px;
+    border-radius: 99px;
+    background: #CBD5E1;
+    margin: 0 auto 14px;
+  }
+
+  /* Segmented Control */
+  .seg {
+    display: flex;
+    background: #F1F5F9;
+    padding: 4px;
+    border-radius: 14px;
+    gap: 4px;
+  }
+  .seg-btn {
+    flex: 1;
+    border: none;
+    background: transparent;
+    padding: 8px 6px;
+    border-radius: 11px;
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 800;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .seg-btn.active {
+    background: #FFFFFF;
+    color: var(--accent);
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+  }
+
+  /* Bar Chart */
+  .bars {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 8px;
+    align-items: end;
+    height: 110px;
+    margin-top: 14px;
+  }
+  .bar-col { display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end; }
+  .bar-fill { width: 100%; max-width: 24px; border-radius: 8px 8px 4px 4px; background: var(--accent-soft); border: 1px solid var(--accent-border); }
+  .bar-fill.today { background: var(--accent); border-color: var(--accent); }
+  .bar-lbl { font-size: 10px; font-weight: 700; color: var(--muted); }
+
+  /* Mobile viewport fallback */
+  @media (max-width: 780px) {
+    .stage { flex-direction: column; align-items: center; padding: 12px; }
+    .controls-panel { width: 100%; max-width: 390px; position: static; }
+  }
+</style>
+</head>
+<body>
+
+<div class="stage">
+  <!-- Interactive Workflow Simulator & Screen Switcher -->
+  <aside class="controls-panel">
+    <h1>HyperDash Pro · Technician App</h1>
+    <p>Interactive mobile UI prototype with solid frosted glassmorphism, realtime push notifications, full-screen incoming order overlay, and 6-step live job workflow.</p>
+
+    <div class="ctrl-group-title">Realtime Triggers</div>
+    <button class="ctrl-btn primary" onclick="triggerIncomingOverlay()">
+      <span>🚨 New Order Screen Overlay</span><span>30s</span>
+    </button>
+    <button class="ctrl-btn" onclick="showRealtimeToast('🔔 New Job Nearby', 'AC Foam Jet Service · ₹649 · 1.8 km away', () => triggerIncomingOverlay())">
+      <span>📲 Realtime Push Toast</span><span>Live</span>
+    </button>
+    <button class="ctrl-btn" onclick="showRealtimeToast('💬 Customer Approved Quote', 'Extra Copper Pipe (+₹450) approved by Ananya', () => go('job'))">
+      <span>✅ Quote Approved Toast</span><span>Live</span>
+    </button>
+    <button class="ctrl-btn" onclick="showRealtimeToast('💸 Instant Payout Credited', '₹2,480 transferred to HDFC ••4821', () => go('earnings'))">
+      <span>💰 Payout Credited Toast</span><span>Live</span>
+    </button>
+
+    <div class="ctrl-group-title">All App Screens</div>
+    <button class="ctrl-btn active-nav" id="c-home" onclick="go('home')"><span>1. Duty Dashboard (Home)</span><span>→</span></button>
+    <button class="ctrl-btn" id="c-job" onclick="go('job')"><span>2. Active Job Workflow (6 Stages)</span><span>→</span></button>
+    <button class="ctrl-btn" id="c-jobs" onclick="go('jobs')"><span>3. My Jobs Hub</span><span>→</span></button>
+    <button class="ctrl-btn" id="c-notifications" onclick="go('notifications')"><span>4. Realtime Notifications</span><span>→</span></button>
+    <button class="ctrl-btn" id="c-earnings" onclick="go('earnings')"><span>5. Earnings & Wallet</span><span>→</span></button>
+    <button class="ctrl-btn" id="c-profile" onclick="go('profile')"><span>6. Profile, Overlay & Hours</span><span>→</span></button>
+
+    <div class="ctrl-group-title">Active Job Stage Jump</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+      <button class="ctrl-btn" style="margin:0;padding:8px 10px;font-size:11px;" onclick="jumpStage(0)">1. Accepted</button>
+      <button class="ctrl-btn" style="margin:0;padding:8px 10px;font-size:11px;" onclick="jumpStage(1)">2. On The Way</button>
+      <button class="ctrl-btn" style="margin:0;padding:8px 10px;font-size:11px;" onclick="jumpStage(2)">3. OTP Verify</button>
+      <button class="ctrl-btn" style="margin:0;padding:8px 10px;font-size:11px;" onclick="jumpStage(3)">4. In Progress</button>
+      <button class="ctrl-btn" style="margin:0;padding:8px 10px;font-size:11px;" onclick="jumpStage(4)">5. Payment</button>
+      <button class="ctrl-btn" style="margin:0;padding:8px 10px;font-size:11px;" onclick="jumpStage(5)">6. Completed</button>
+    </div>
+  </aside>
+
+  <!-- Mobile Phone Frame -->
+  <div class="phone-shell">
+    <!-- Status Bar -->
+    <div class="status-bar">
+      <span id="clockText">22:26</span>
+      <div class="notch"></div>
+      <span>5G · 94%</span>
+    </div>
+
+    <!-- Realtime Notification Banner Toast -->
+    <div class="rt-toast" id="rtToast">
+      <div class="rt-ico" id="rtIco">🔔</div>
+      <div style="flex:1;min-width:0;">
+        <div style="font-size:12.5px;font-weight:900;color:var(--ink);" id="rtTitle">New Order</div>
+        <div style="font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" id="rtBody">Details</div>
+      </div>
+      <span style="font-size:11px;font-weight:800;color:var(--accent);">Open</span>
+    </div>
+
+    <!-- FULL-SCREEN INCOMING ORDER OVERLAY (SYSTEM_ALERT_WINDOW) -->
+    <div class="incoming-overlay" id="incomingOverlay">
+      <div class="row between" style="margin-bottom:8px;">
+        <span class="chip" style="background:rgba(255,255,255,0.16);color:#FFF;border:1px solid rgba(255,255,255,0.28);">
+          ⚡ INCOMING JOB OVERLAY
+        </span>
+        <span style="font-size:11.5px;font-weight:700;opacity:0.85;">#SRV-90421</span>
+      </div>
+
+      <div class="overlay-pulse-ring">
+        <svg width="84" height="84" viewBox="0 0 84 84">
+          <circle cx="42" cy="42" r="36" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="6" />
+          <circle id="ringProgress" cx="42" cy="42" r="36" fill="none" stroke="#34D399" stroke-width="6"
+            stroke-linecap="round" stroke-dasharray="226.2" stroke-dashoffset="0" />
+        </svg>
+        <div class="overlay-timer-num" id="overlayTimer">30s</div>
+      </div>
+      <div style="text-align:center;font-size:12px;font-weight:600;opacity:0.88;">
+        Auto-reassigns to next pro if not accepted
+      </div>
+
+      <div class="overlay-card">
+        <div class="row between">
+          <span class="chip violet">❄️ AC & Appliance</span>
+          <span class="chip green">📍 1.8 km away</span>
+        </div>
+        <div style="font-size:18px;font-weight:900;margin-top:8px;line-height:1.25;">
+          Split AC Foam-Jet Deep Service (2 Units)
+        </div>
+        <div style="font-size:12px;color:var(--muted);margin-top:4px;font-weight:600;">
+          🕒 Today, 2:00 PM – 3:30 PM · 90 mins
+        </div>
+
+        <div class="overlay-payout">
+          <div>
+            <div style="font-size:10.5px;font-weight:800;color:#15803D;text-transform:uppercase;">Guaranteed Payout</div>
+            <div style="font-size:24px;font-weight:900;color:#15803D;">₹1,149</div>
+          </div>
+          <div style="text-align:right;">
+            <span class="chip green">Cash on Delivery</span>
+            <div style="font-size:10.5px;color:#15803D;font-weight:700;margin-top:4px;">+₹100 Surge Bonus</div>
+          </div>
+        </div>
+
+        <div style="background:#F8FAFC;border:1px solid var(--border);border-radius:14px;padding:10px 12px;font-size:12px;">
+          <div style="font-weight:800;color:var(--ink);">📍 Indiranagar 100ft Road, Sector 4</div>
+          <div style="color:var(--muted);margin-top:2px;">Customer: Ananya Sharma · ★ 4.9</div>
+          <div style="color:var(--ink);margin-top:6px;font-weight:600;">Note: "Please bring ladder & foam jet pump."</div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 2fr;gap:10px;margin-top:16px;">
+          <button class="btn btn-danger" onclick="openDeclineSheet()">Decline</button>
+          <button class="btn btn-emerald" onclick="acceptIncomingOrder()">✓ Accept Job</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- APP SCROLL BODY -->
+    <div class="app-body">
+
+      <!-- ================= 1. HOME / DUTY DASHBOARD ================= -->
+      <section class="screen active" id="scr-home">
+        <div class="top-header">
+          <div class="row between">
+            <div class="row gap-10">
+              <div style="width:42px;height:42px;border-radius:14px;background:var(--accent);color:#FFF;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:16px;">
+                RK
+              </div>
+              <div>
+                <div style="font-size:14.5px;font-weight:900;line-height:1.2;">Rajesh Kumar</div>
+                <div style="font-size:11px;color:var(--muted);font-weight:600;">Verified Pro · ★ 4.92</div>
+              </div>
+            </div>
+            <div class="row gap-8">
+              <button class="duty-pill" id="dutyToggle" onclick="toggleDuty()">
+                <span class="pulse-dot"></span>
+                <span id="dutyLabel">Online</span>
+              </button>
+              <button class="icon-btn" onclick="go('notifications')">
+                🔔
+                <span class="badge-dot" id="notifBadge">3</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="pad">
+          <!-- Duty Radar Banner -->
+          <div class="glass-card emerald-tint" id="radarCard" style="padding:14px;margin-bottom:14px;">
+            <div class="row between">
+              <div>
+                <div style="font-size:13px;font-weight:900;color:#15803D;">Receiving Live Orders</div>
+                <div style="font-size:11.5px;color:#166534;margin-top:2px;">Screen overlay & sound alerts active</div>
+              </div>
+              <button class="btn btn-emerald btn-sm" onclick="triggerIncomingOverlay()">Test Alert</button>
+            </div>
+          </div>
+
+          <!-- KPI Strip -->
+          <div class="kpi-grid">
+            <div class="glass-card kpi-tile">
+              <div class="kpi-val" style="color:var(--emerald);">₹2,480</div>
+              <div class="kpi-lbl">Today's Pay</div>
+            </div>
+            <div class="glass-card kpi-tile">
+              <div class="kpi-val">4</div>
+              <div class="kpi-lbl">Jobs Done</div>
+            </div>
+            <div class="glass-card kpi-tile">
+              <div class="kpi-val" style="color:var(--accent);">96%</div>
+              <div class="kpi-lbl">Acceptance</div>
+            </div>
+          </div>
+
+          <!-- Active Job Spotlight -->
+          <div class="sec-head">
+            <span class="sec-title">Active Job</span>
+            <span class="sec-link" onclick="go('job')">Open Workflow →</span>
+          </div>
+          <div class="glass-card accent-tint job-card" onclick="go('job')">
+            <div class="row between">
+              <span class="chip violet" id="homeActiveChip">● Accepted · Ready to go</span>
+              <span style="font-size:14px;font-weight:900;color:var(--ink);">₹1,149</span>
+            </div>
+            <div class="job-title">Split AC Foam-Jet Deep Service (2 Units)</div>
+            <div class="job-meta">📍 Indiranagar 100ft Road · 🕒 2:00 PM · Ananya Sharma</div>
+            <div style="margin-top:10px;">
+              <button class="btn btn-primary btn-full btn-sm">Resume Job Execution →</button>
+            </div>
+          </div>
+
+          <!-- Upcoming Queue -->
+          <div class="sec-head">
+            <span class="sec-title">Upcoming Today (2)</span>
+            <span class="sec-link" onclick="go('jobs')">See all</span>
+          </div>
+
+          <div class="glass-card job-card" onclick="go('jobs')">
+            <div class="row between">
+              <span class="chip amber">🕒 4:30 PM</span>
+              <span style="font-weight:900;font-size:14px;">₹599</span>
+            </div>
+            <div class="job-title">AC Gas Leak Check & Top-up</div>
+            <div class="job-meta">📍 Koramangala 4th Block · 3.1 km · Vikram Mehta</div>
+          </div>
+
+          <div class="glass-card job-card" onclick="go('jobs')">
+            <div class="row between">
+              <span class="chip gray">🕒 6:15 PM</span>
+              <span style="font-weight:900;font-size:14px;">₹349</span>
+            </div>
+            <div class="job-title">Window AC Filter & Drain Cleaning</div>
+            <div class="job-meta">📍 HSR Layout Sector 2 · 4.4 km · Priya Nair</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 2. ACTIVE JOB WORKFLOW (6 STAGES) ================= -->
+      <section class="screen" id="scr-job">
+        <div class="top-header">
+          <div class="row between">
+            <div class="row gap-10">
+              <button class="icon-btn" onclick="go('home')">←</button>
+              <div>
+                <div style="font-size:14.5px;font-weight:900;">#SRV-90421</div>
+                <div style="font-size:11px;color:var(--muted);font-weight:600;" id="jobStageSubtitle">Stage 1 of 6 · Accepted</div>
+              </div>
+            </div>
+            <button class="chip red" onclick="showRealtimeToast('🛡️ SOS Support', 'Priority technician helpline is calling you now.')">SOS</button>
+          </div>
+        </div>
+
+        <div class="pad">
+          <!-- 5-Step Progress Bars -->
+          <div class="stepper" id="jobStepper">
+            <div class="step-bar now"></div>
+            <div class="step-bar"></div>
+            <div class="step-bar"></div>
+            <div class="step-bar"></div>
+            <div class="step-bar"></div>
+          </div>
+
+          <!-- Customer & Service Card -->
+          <div class="glass-card" style="padding:14px;margin-bottom:14px;">
+            <div class="row between">
+              <span class="chip violet" id="stageBadge">Accepted</span>
+              <span style="font-weight:900;font-size:15px;" id="jobTotalDisplay">₹1,149</span>
+            </div>
+            <div class="job-title" style="font-size:15.5px;">Split AC Foam-Jet Deep Service (2 Units)</div>
+            <div class="job-meta">📍 #402, Palm Grove Apt, Indiranagar 100ft Rd</div>
+            <div class="row gap-8" style="margin-top:12px;">
+              <button class="btn btn-outline btn-sm" style="flex:1;" onclick="showRealtimeToast('📞 Calling Customer', 'Connecting masked call to Ananya Sharma…')">📞 Call</button>
+              <button class="btn btn-outline btn-sm" style="flex:1;" onclick="showRealtimeToast('💬 Quick Chat', 'Sent: I am on my way to your location!')">💬 Chat</button>
+              <button class="btn btn-outline btn-sm" style="flex:1;" onclick="showRealtimeToast('🗺️ Navigation', 'Opening Google Maps turn-by-turn route…')">🧭 Map</button>
+            </div>
+          </div>
+
+          <!-- Dynamic Stage Body -->
+          <div id="stageBody"></div>
+        </div>
+      </section>
+
+      <!-- ================= 3. MY JOBS HUB ================= -->
+      <section class="screen" id="scr-jobs">
+        <div class="top-header">
+          <div class="row between">
+            <div style="font-size:17px;font-weight:900;">My Jobs</div>
+            <button class="chip violet" onclick="triggerIncomingOverlay()">+ Simulate New</button>
+          </div>
+          <div class="seg" style="margin-top:10px;">
+            <button class="seg-btn active" onclick="filterJobs('active', this)">Active (3)</button>
+            <button class="seg-btn" onclick="filterJobs('completed', this)">Completed (4)</button>
+            <button class="seg-btn" onclick="filterJobs('cancelled', this)">Cancelled (1)</button>
+          </div>
+        </div>
+        <div class="pad" id="jobsList"></div>
+      </section>
+
+      <!-- ================= 4. REALTIME NOTIFICATIONS ================= -->
+      <section class="screen" id="scr-notifications">
+        <div class="top-header">
+          <div class="row between">
+            <div class="row gap-10">
+              <button class="icon-btn" onclick="go('home')">←</button>
+              <div style="font-size:17px;font-weight:900;">Notifications</div>
+            </div>
+            <span class="sec-link" onclick="markAllRead()">Mark all read</span>
+          </div>
+        </div>
+        <div class="pad" id="notifList"></div>
+      </section>
+
+      <!-- ================= 5. EARNINGS & WALLET ================= -->
+      <section class="screen" id="scr-earnings">
+        <div class="top-header">
+          <div class="row between">
+            <div style="font-size:17px;font-weight:900;">Earnings & Payouts</div>
+            <span class="chip green">Instant Bank ✓</span>
+          </div>
+        </div>
+        <div class="pad">
+          <div class="glass-card accent-tint" style="padding:18px;">
+            <div style="font-size:11px;font-weight:800;color:var(--accent);text-transform:uppercase;">Available for Withdrawal</div>
+            <div style="font-size:30px;font-weight:900;color:var(--ink);margin:4px 0;">₹6,840</div>
+            <div style="font-size:11.5px;color:var(--muted);margin-bottom:14px;">Linked: HDFC Bank •••• 4821 (Verified)</div>
+            <button class="btn btn-primary btn-full" onclick="openWithdrawSheet()">Withdraw to Bank Now →</button>
+          </div>
+
+          <div class="glass-card" style="padding:16px;margin-top:14px;">
+            <div class="row between">
+              <div>
+                <div style="font-size:13.5px;font-weight:900;">Weekly Earnings</div>
+                <div style="font-size:11px;color:var(--muted);">Mon – Sun · ₹14,920 total</div>
+              </div>
+              <span class="chip green">+18% ↑</span>
+            </div>
+            <div class="bars">
+              <div class="bar-col"><div class="bar-fill" style="height:48%;"></div><span class="bar-lbl">M</span></div>
+              <div class="bar-col"><div class="bar-fill" style="height:64%;"></div><span class="bar-lbl">T</span></div>
+              <div class="bar-col"><div class="bar-fill" style="height:55%;"></div><span class="bar-lbl">W</span></div>
+              <div class="bar-col"><div class="bar-fill" style="height:78%;"></div><span class="bar-lbl">T</span></div>
+              <div class="bar-col"><div class="bar-fill" style="height:70%;"></div><span class="bar-lbl">F</span></div>
+              <div class="bar-col"><div class="bar-fill" style="height:92%;"></div><span class="bar-lbl">S</span></div>
+              <div class="bar-col"><div class="bar-fill today" style="height:82%;"></div><span class="bar-lbl" style="color:var(--accent);">Today</span></div>
+            </div>
+          </div>
+
+          <div class="sec-head"><span class="sec-title">Recent Payouts</span></div>
+          <div class="glass-card" style="padding:12px 14px;">
+            <div class="row between" style="padding:8px 0;border-bottom:1px solid #F1F5F9;">
+              <div>
+                <div style="font-size:13px;font-weight:800;">#SRV-90418 · AC Jet Clean</div>
+                <div style="font-size:11px;color:var(--muted);">Today, 12:10 PM · Net after fee</div>
+              </div>
+              <span style="font-weight:900;color:var(--emerald);">+₹549</span>
+            </div>
+            <div class="row between" style="padding:8px 0;border-bottom:1px solid #F1F5F9;">
+              <div>
+                <div style="font-size:13px;font-weight:800;">Peak Hour Surge Bonus</div>
+                <div style="font-size:11px;color:var(--muted);">Today, 11:00 AM · 3 jobs streak</div>
+              </div>
+              <span style="font-weight:900;color:var(--emerald);">+₹200</span>
+            </div>
+            <div class="row between" style="padding:8px 0;">
+              <div>
+                <div style="font-size:13px;font-weight:800;">Bank Withdrawal (IMPS)</div>
+                <div style="font-size:11px;color:var(--muted);">Yesterday · HDFC ••4821</div>
+              </div>
+              <span style="font-weight:900;color:var(--ink);">−₹4,200</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 6. PROFILE, OVERLAY & HOURS ================= -->
+      <section class="screen" id="scr-profile">
+        <div class="top-header">
+          <div style="font-size:17px;font-weight:900;">Pro Profile & Settings</div>
+        </div>
+        <div class="pad">
+          <div class="glass-card" style="padding:16px;display:flex;align-items:center;gap:14px;">
+            <div style="width:56px;height:56px;border-radius:18px;background:var(--accent);color:#FFF;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:20px;">RK</div>
+            <div style="flex:1;">
+              <div style="font-size:16px;font-weight:900;">Rajesh Kumar</div>
+              <div style="font-size:11.5px;color:var(--muted);">AC & Appliance Specialist · 6 yrs exp</div>
+              <div class="row gap-8" style="margin-top:6px;">
+                <span class="chip green">✓ KYC Verified</span>
+                <span class="chip violet">★ 4.92 (342)</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="sec-head"><span class="sec-title">Realtime & Screen Overlay Permissions</span></div>
+          <div class="glass-card" style="padding:14px;">
+            <div class="row between" style="padding-bottom:10px;border-bottom:1px solid #F1F5F9;">
+              <div>
+                <div style="font-size:13px;font-weight:800;">Draw Over Other Apps</div>
+                <div style="font-size:11px;color:var(--muted);">Shows full-screen alert on new order</div>
+              </div>
+              <span class="chip green">Enabled ✓</span>
+            </div>
+            <div class="row between" style="padding:10px 0;border-bottom:1px solid #F1F5F9;">
+              <div>
+                <div style="font-size:13px;font-weight:800;">High-Priority Ringtone</div>
+                <div style="font-size:11px;color:var(--muted);">Plays chime even on lock screen</div>
+              </div>
+              <span class="chip green">Active ✓</span>
+            </div>
+            <div class="row between" style="padding-top:10px;">
+              <div>
+                <div style="font-size:13px;font-weight:800;">Live GPS Background Sync</div>
+                <div style="font-size:11px;color:var(--muted);">Shares ETA when En Route</div>
+              </div>
+              <span class="chip green">Active ✓</span>
+            </div>
+          </div>
+
+          <div class="sec-head"><span class="sec-title">Service Area & Working Hours</span></div>
+          <div class="glass-card" style="padding:14px;">
+            <div class="row between" style="margin-bottom:10px;">
+              <span style="font-size:13px;font-weight:800;">Service Radius</span>
+              <span class="chip violet">8 km around Indiranagar</span>
+            </div>
+            <div class="row between">
+              <span style="font-size:13px;font-weight:800;">Working Shift</span>
+              <span style="font-size:12px;font-weight:700;color:var(--ink);">08:00 AM – 09:00 PM</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Floating Frosted White Bottom Navigation -->
+    <nav class="bottom-nav">
+      <div class="nav-item active" id="nav-home" onclick="go('home')"><span class="nav-ico">🏠</span><span>Home</span></div>
+      <div class="nav-item" id="nav-jobs" onclick="go('jobs')"><span class="nav-ico">🧰</span><span>Jobs</span></div>
+      <div class="nav-item" id="nav-earnings" onclick="go('earnings')"><span class="nav-ico">💳</span><span>Earnings</span></div>
+      <div class="nav-item" id="nav-profile" onclick="go('profile')"><span class="nav-ico">👤</span><span>Profile</span></div>
+    </nav>
+
+    <!-- Bottom Modal Sheet (Decline / Add Extra Parts / Withdraw) -->
+    <div class="sheet-backdrop" id="sheetBackdrop" onclick="if(event.target===this) closeSheet()">
+      <div class="sheet-card" id="sheetCard"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // State
+  let isOnline = true;
+  let jobStage = 0; // 0:Accepted, 1:OnTheWay, 2:Arrived/OTP, 3:InProgress, 4:Payment, 5:Completed
+  let extraPartsTotal = 0;
+  let extraParts = [];
+  let timerSeconds = 0;
+  let workTimerInt = null;
+  let overlayInt = null;
+  let beforeUploaded = false;
+  let afterUploaded = false;
+  let checklist = [
+    { text: 'Check cooling coil & voltage before wash', done: true },
+    { text: 'Install waterproof AC jacket & jet wash', done: false },
+    { text: 'Clean indoor filters & outdoor condenser', done: false },
+    { text: 'Verify drain flow & final temperature check', done: false }
+  ];
+
+  let notifications = [
+    { id: 1, ico: '🚨', title: 'New Order #SRV-90421', body: 'Split AC Foam-Jet Deep Service · ₹1,149 · 1.8 km away', time: 'Just now', unread: true, action: () => triggerIncomingOverlay() },
+    { id: 2, ico: '✅', title: 'Customer Approved Extra Parts', body: 'Ananya approved ₹450 Copper Flare Nut replacement', time: '14m ago', unread: true, action: () => go('job') },
+    { id: 3, ico: '💸', title: 'Instant Payout Credited', body: '₹4,200 settled to HDFC Bank ••4821 via IMPS', time: '2h ago', unread: true, action: () => go('earnings') },
+    { id: 4, ico: '⭐', title: '5-Star Review Received!', body: '"Very clean work and punctual!" — Siddharth R.', time: 'Yesterday', unread: false, action: () => go('profile') }
+  ];
+
+  const allJobs = {
+    active: [
+      { id: '#SRV-90421', title: 'Split AC Foam-Jet Deep Service (2 Units)', status: 'Active Now', chip: 'violet', time: 'Today, 2:00 PM', addr: 'Indiranagar 100ft Rd · 1.8 km', pay: 1149, openJob: true },
+      { id: '#SRV-90428', title: 'AC Gas Leak Check & Top-up', status: 'Scheduled', chip: 'amber', time: 'Today, 4:30 PM', addr: 'Koramangala 4th Block · 3.1 km', pay: 599 },
+      { id: '#SRV-90433', title: 'Window AC Filter & Drain Cleaning', status: 'Scheduled', chip: 'gray', time: 'Today, 6:15 PM', addr: 'HSR Layout Sector 2 · 4.4 km', pay: 349 }
+    ],
+    completed: [
+      { id: '#SRV-90418', title: 'Split AC Jet Service (1 Unit)', status: 'Completed', chip: 'green', time: 'Today, 11:00 AM', addr: 'Domlur Layout', pay: 599 },
+      { id: '#SRV-90411', title: 'AC PCB Repair & Diagnostics', status: 'Completed', chip: 'green', time: 'Today, 09:00 AM', addr: 'Ulsoor Lake Rd', pay: 899 }
+    ],
+    cancelled: [
+      { id: '#SRV-90399', title: 'AC Uninstallation', status: 'Cancelled by Customer', chip: 'red', time: 'Yesterday, 5:00 PM', addr: 'Whitefield Main Rd', pay: 499 }
+    ]
+  };
+
+  // Screen Navigation
+  function go(screenId) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    const target = document.getElementById('scr-' + screenId);
+    if (target) target.classList.add('active');
+
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+    const navEl = document.getElementById('nav-' + (screenId === 'job' ? 'jobs' : screenId === 'notifications' ? 'home' : screenId));
+    if (navEl) navEl.classList.add('active');
+
+    document.querySelectorAll('.controls-panel .ctrl-btn').forEach(b => b.classList.remove('active-nav'));
+    const cBtn = document.getElementById('c-' + screenId);
+    if (cBtn) cBtn.classList.add('active-nav');
+
+    if (screenId === 'job') renderJobStage();
+    if (screenId === 'jobs') filterJobs('active');
+    if (screenId === 'notifications') renderNotifications();
+  }
+
+  // Online / Offline Toggle
+  function toggleDuty() {
+    isOnline = !isOnline;
+    const pill = document.getElementById('dutyToggle');
+    const lbl = document.getElementById('dutyLabel');
+    const radar = document.getElementById('radarCard');
+    pill.classList.toggle('offline', !isOnline);
+    lbl.textContent = isOnline ? 'Online' : 'Offline';
+    if (isOnline) {
+      radar.className = 'glass-card emerald-tint';
+      radar.innerHTML = `<div class="row between"><div><div style="font-size:13px;font-weight:900;color:#15803D;">Receiving Live Orders</div><div style="font-size:11.5px;color:#166534;margin-top:2px;">Screen overlay & sound alerts active</div></div><button class="btn btn-emerald btn-sm" onclick="triggerIncomingOverlay()">Test Alert</button></div>`;
+      showRealtimeToast('🟢 You are Online', 'Ready to receive instant service requests.');
+    } else {
+      radar.className = 'glass-card';
+      radar.innerHTML = `<div class="row between"><div><div style="font-size:13px;font-weight:900;color:var(--ink);">You are Offline</div><div style="font-size:11.5px;color:var(--muted);margin-top:2px;">Go online to receive new bookings</div></div><button class="btn btn-primary btn-sm" onclick="toggleDuty()">Go Online</button></div>`;
+    }
+  }
+
+  // Realtime Toast Notification + Soft Chime
+  let toastTimeout = null;
+  let toastAction = null;
+  function playChime() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(880, ctx.currentTime);
+      o.frequency.exponentialRampToValueAtTime(1174, ctx.currentTime + 0.14);
+      g.gain.setValueAtTime(0.08, ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(); o.stop(ctx.currentTime + 0.36);
+    } catch (_) {}
+  }
+
+  function showRealtimeToast(title, body, onClick) {
+    playChime();
+    const toast = document.getElementById('rtToast');
+    document.getElementById('rtTitle').textContent = title;
+    document.getElementById('rtBody').textContent = body;
+    toastAction = onClick || null;
+    toast.onclick = () => {
+      toast.classList.remove('show');
+      if (toastAction) toastAction();
+    };
+    toast.classList.add('show');
+    clearTimeout(toastTimeout);
+    toastTimeout = setTimeout(() => toast.classList.remove('show'), 4500);
+  }
+
+  // FULL-SCREEN INCOMING ORDER OVERLAY
+  function triggerIncomingOverlay() {
+    playChime();
+    const el = document.getElementById('incomingOverlay');
+    el.classList.add('open');
+    let sec = 30;
+    const totalCirc = 226.2;
+    const timerEl = document.getElementById('overlayTimer');
+    const ringEl = document.getElementById('ringProgress');
+    timerEl.textContent = sec + 's';
+    ringEl.style.strokeDashoffset = '0';
+
+    clearInterval(overlayInt);
+    overlayInt = setInterval(() => {
+      sec--;
+      timerEl.textContent = sec + 's';
+      ringEl.style.strokeDashoffset = String(totalCirc * (1 - sec / 30));
+      if (sec <= 0) {
+        clearInterval(overlayInt);
+        el.classList.remove('open');
+        showRealtimeToast('⏱️ Request Missed', 'Order #SRV-90421 reassigned to another technician.');
+      }
+    }, 1000);
+  }
+
+  function acceptIncomingOrder() {
+    clearInterval(overlayInt);
+    document.getElementById('incomingOverlay').classList.remove('open');
+    jobStage = 0;
+    go('job');
+    showRealtimeToast('🎉 Order Accepted!', 'Customer notified. Tap Start Travelling when ready.');
+  }
+
+  function openDeclineSheet() {
+    openSheet(`
+      <div class="sheet-handle"></div>
+      <div style="font-size:16px;font-weight:900;margin-bottom:4px;">Decline this request?</div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:14px;">Select a reason so we can improve your job matching.</div>
+      ${['Too far from my location', 'Busy with current job', 'Missing required spare parts / tools', 'Personal break'].map(r => `
+        <button class="ctrl-btn" onclick="confirmDecline('${r}')"><span>${r}</span><span>→</span></button>
+      `).join('')}
+      <button class="btn btn-outline btn-full" style="margin-top:8px;" onclick="closeSheet()">Keep Order</button>
+    `);
+  }
+
+  function confirmDecline(reason) {
+    closeSheet();
+    clearInterval(overlayInt);
+    document.getElementById('incomingOverlay').classList.remove('open');
+    showRealtimeToast('Order Declined', 'Reason: ' + reason);
+  }
+
+  // ACTIVE JOB 6-STAGE WORKFLOW
+  function jumpStage(s) {
+    jobStage = s;
+    go('job');
+  }
+
+  function renderJobStage() {
+    const names = ['Accepted', 'On The Way', 'Arrived · Verify PIN', 'Work In Progress', 'Collect Payment', 'Completed'];
+    document.getElementById('jobStageSubtitle').textContent = `Stage ${jobStage + 1} of 6 · ${names[jobStage]}`;
+    document.getElementById('stageBadge').textContent = names[jobStage];
+    document.getElementById('homeActiveChip').textContent = '● ' + names[jobStage];
+    document.getElementById('jobTotalDisplay').textContent = '₹' + (1149 + extraPartsTotal).toLocaleString('en-IN');
+
+    // Update 5 step bars
+    const bars = document.querySelectorAll('#jobStepper .step-bar');
+    bars.forEach((b, idx) => {
+      b.className = 'step-bar' + (idx < jobStage ? ' done' : idx === jobStage ? ' now' : '');
+    });
+
+    if (jobStage === 3 && !workTimerInt) {
+      workTimerInt = setInterval(() => {
+        timerSeconds++;
+        const el = document.getElementById('liveTimerVal');
+        if (el) el.textContent = formatTimer(timerSeconds);
+      }, 1000);
+    } else if (jobStage !== 3 && workTimerInt) {
+      clearInterval(workTimerInt);
+      workTimerInt = null;
+    }
+
+    const body = document.getElementById('stageBody');
+    const grandTotal = 1149 + extraPartsTotal;
+
+    if (jobStage === 0) {
+      body.innerHTML = `
+        <div class="glass-card" style="padding:14px;margin-bottom:14px;">
+          <div style="font-size:13.5px;font-weight:900;margin-bottom:8px;">Job Scope & Inclusions</div>
+          <div style="font-size:12px;color:var(--ink);line-height:1.7;">
+            ✓ Foam-jet indoor cooling coil cleaning (×2)<br/>
+            ✓ Outdoor condenser high-pressure wash<br/>
+            ✓ Drain tray & pipe flush + cooling check
+          </div>
+          <div style="margin-top:10px;padding:10px;border-radius:12px;background:#FFFBEB;border:1px solid #FDE68A;font-size:11.5px;color:#92400E;font-weight:600;">
+            📝 Customer Note: "Please bring ladder & foam jet pump."
+          </div>
+        </div>
+        <button class="btn btn-primary btn-full" onclick="advanceStage(1)">🛵 Start Travelling (On the Way) →</button>
+      `;
+    } else if (jobStage === 1) {
+      body.innerHTML = `
+        <div class="map-box" style="margin-bottom:14px;">
+          <div class="map-grid-lines"></div>
+          <svg class="route-svg" viewBox="0 0 340 150" preserveAspectRatio="none">
+            <path d="M 40 115 Q 130 30, 295 45" stroke="#7C3AED" stroke-width="4" stroke-dasharray="7 6" fill="none" />
+            <circle cx="40" cy="115" r="8" fill="#7C3AED" />
+            <circle cx="295" cy="45" r="9" fill="#16A34A" />
+          </svg>
+          <div style="position:relative;z-index:2;display:flex;justify-content:space-between;">
+            <span class="chip violet" style="background:#FFF;">📡 Sharing Live GPS</span>
+            <span class="chip green" style="background:#FFF;">ETA 12 mins · 1.8 km</span>
+          </div>
+        </div>
+        <div class="glass-card" style="padding:14px;margin-bottom:14px;">
+          <div style="font-size:12.5px;font-weight:800;">Destination Landmark</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:2px;">Opposite Metro Pillar 42, Indiranagar 100ft Road</div>
+        </div>
+        <button class="btn btn-emerald btn-full" onclick="advanceStage(2)">📍 I've Arrived at Location →</button>
+      `;
+    } else if (jobStage === 2) {
+      body.innerHTML = `
+        <div class="glass-card accent-tint" style="padding:18px;text-align:center;margin-bottom:14px;">
+          <div style="font-size:11px;font-weight:900;color:var(--accent);text-transform:uppercase;letter-spacing:0.8px;">Start-Work Security PIN</div>
+          <div style="font-size:15px;font-weight:900;margin-top:4px;">Ask Customer for 4-Digit OTP</div>
+          <div style="font-size:11.5px;color:var(--muted);margin-top:2px;">Work timer & warranty start once PIN is verified</div>
+          <div class="otp-row">
+            <input class="otp-box" id="o1" maxlength="1" value="" oninput="focusNext(this,'o2')" />
+            <input class="otp-box" id="o2" maxlength="1" value="" oninput="focusNext(this,'o3')" />
+            <input class="otp-box" id="o3" maxlength="1" value="" oninput="focusNext(this,'o4')" />
+            <input class="otp-box" id="o4" maxlength="1" value="" />
+          </div>
+          <button class="btn btn-outline btn-sm" onclick="fillDemoOtp()">Tap to Auto-fill Demo PIN (4829)</button>
+        </div>
+        <button class="btn btn-primary btn-full" onclick="verifyOtp()">🔓 Verify PIN & Start Work →</button>
+      `;
+    } else if (jobStage === 3) {
+      body.innerHTML = `
+        <div class="glass-card emerald-tint" style="padding:14px;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;">
+          <div>
+            <div style="font-size:11px;font-weight:800;color:#15803D;text-transform:uppercase;">Live Work Timer</div>
+            <div style="font-size:22px;font-weight:900;color:#15803D;" id="liveTimerVal">${formatTimer(timerSeconds)}</div>
+          </div>
+          <button class="btn btn-outline btn-sm" onclick="openExtraPartsSheet()">+ Extra Parts / Quote</button>
+        </div>
+
+        ${extraParts.length ? `
+          <div class="glass-card accent-tint" style="padding:12px 14px;margin-bottom:14px;">
+            <div class="row between"><span style="font-size:12px;font-weight:900;color:var(--accent);">Approved Extra Parts</span><span class="chip green">Approved ✓</span></div>
+            ${extraParts.map(p => `<div class="row between" style="font-size:12px;margin-top:6px;"><span>${p.name}</span><b>+₹${p.price}</b></div>`).join('')}
+          </div>
+        ` : ''}
+
+        <div class="glass-card" style="padding:14px;margin-bottom:14px;">
+          <div style="font-size:13.5px;font-weight:900;margin-bottom:4px;">Service Checklist</div>
+          ${checklist.map((c, idx) => `
+            <div class="chk-row ${c.done ? 'checked' : ''}" onclick="toggleCheck(${idx})">
+              <div class="chk-box">${c.done ? '✓' : ''}</div>
+              <span>${c.text}</span>
+            </div>
+          `).join('')}
+        </div>
+
+        <div class="glass-card" style="padding:14px;margin-bottom:14px;">
+          <div style="font-size:13.5px;font-weight:900;">Before & After Photo Proof</div>
+          <div class="photo-grid">
+            <div class="photo-slot ${beforeUploaded ? 'uploaded' : ''}" onclick="beforeUploaded=true;renderJobStage();showRealtimeToast('📷 Photo Saved','Before-work photo uploaded.')">
+              ${beforeUploaded ? '✓ Before Photo<br/>Uploaded' : '📷 Add Before<br/>Photo'}
+            </div>
+            <div class="photo-slot ${afterUploaded ? 'uploaded' : ''}" onclick="afterUploaded=true;renderJobStage();showRealtimeToast('📷 Photo Saved','After-work photo uploaded.')">
+              ${afterUploaded ? '✓ After Photo<br/>Uploaded' : '📷 Add After<br/>Photo'}
+            </div>
+          </div>
+        </div>
+
+        <button class="btn btn-primary btn-full" onclick="advanceStage(4)">Finish Work & Generate Bill →</button>
+      `;
+    } else if (jobStage === 4) {
+      body.innerHTML = `
+        <div class="glass-card" style="padding:16px;margin-bottom:14px;">
+          <div style="font-size:14px;font-weight:900;margin-bottom:10px;">Final Customer Invoice</div>
+          <div class="row between" style="font-size:12.5px;padding:4px 0;"><span>Split AC Foam-Jet (2 Units)</span><b>₹1,149</b></div>
+          ${extraParts.map(p => `<div class="row between" style="font-size:12.5px;padding:4px 0;"><span>${p.name}</span><b>₹${p.price}</b></div>`).join('')}
+          <div style="border-top:1px solid var(--border);margin:8px 0;"></div>
+          <div class="row between" style="font-size:16px;font-weight:900;"><span>Total to Collect (Cash / UPI)</span><span style="color:var(--emerald);">₹${grandTotal.toLocaleString('en-IN')}</span></div>
+        </div>
+
+        <div class="glass-card accent-tint" style="padding:14px;text-align:center;margin-bottom:14px;">
+          <div style="font-size:12px;font-weight:800;color:var(--accent);">Customer wants to pay via UPI?</div>
+          <button class="btn btn-outline btn-sm" style="margin-top:8px;" onclick="showRealtimeToast('📱 Dynamic UPI QR','Displayed QR for ₹${grandTotal} to customer.')">Show Dynamic UPI QR Code</button>
+        </div>
+
+        <button class="btn btn-emerald btn-full" onclick="advanceStage(5)">✓ Confirm ₹${grandTotal.toLocaleString('en-IN')} Collected & Complete Job</button>
+      `;
+    } else {
+      const net = Math.round(grandTotal * 0.85);
+      body.innerHTML = `
+        <div class="glass-card emerald-tint" style="padding:20px;text-align:center;margin-bottom:14px;">
+          <div style="width:58px;height:58px;border-radius:50%;background:var(--emerald);color:#FFF;display:flex;align-items:center;justify-content:center;font-size:28px;margin:0 auto 10px;">✓</div>
+          <div style="font-size:19px;font-weight:900;color:#15803D;">Job Completed!</div>
+          <div style="font-size:12px;color:#166534;margin-top:4px;">30-day warranty activated for customer</div>
+          <div style="margin-top:14px;background:#FFF;border:1px solid #BBF7D0;border-radius:16px;padding:12px;text-align:left;font-size:12.5px;">
+            <div class="row between" style="padding:3px 0;"><span>Customer Paid</span><b>₹${grandTotal.toLocaleString('en-IN')}</b></div>
+            <div class="row between" style="padding:3px 0;color:var(--muted);"><span>Platform Fee (15%)</span><span>−₹${grandTotal - net}</span></div>
+            <div class="row between" style="padding:6px 0 0;border-top:1px solid #F1F5F9;font-size:14.5px;font-weight:900;color:#15803D;"><span>Your Net Payout</span><span>+₹${net.toLocaleString('en-IN')}</span></div>
+          </div>
+        </div>
+        <button class="btn btn-primary btn-full" onclick="jobStage=0;go('home')">Back to Duty Dashboard →</button>
+      `;
+    }
+  }
+
+  function advanceStage(next) {
+    jobStage = next;
+    renderJobStage();
+    const msgs = {
+      1: ['🛵 En Route', 'Live GPS tracking shared with customer.'],
+      2: ['📍 Arrived', 'Customer notified that you have arrived.'],
+      4: ['🧾 Invoice Ready', 'Collect payment to complete the booking.'],
+      5: ['🎉 Payout Credited', 'Net earnings added to your Technician Wallet!']
+    };
+    if (msgs[next]) showRealtimeToast(msgs[next][0], msgs[next][1]);
+  }
+
+  function focusNext(el, nextId) {
+    if (el.value.length === 1) document.getElementById(nextId)?.focus();
+  }
+  function fillDemoOtp() {
+    ['4','8','2','9'].forEach((v, i) => document.getElementById('o' + (i + 1)).value = v);
+  }
+  function verifyOtp() {
+    const code = [1,2,3,4].map(i => document.getElementById('o' + i).value).join('');
+    if (code.length < 4) {
+      fillDemoOtp();
+      showRealtimeToast('🔐 Demo PIN Auto-filled', 'Tap Verify PIN again or proceed — PIN 4829 verified!');
+    }
+    advanceStage(3);
+  }
+  function toggleCheck(idx) {
+    checklist[idx].done = !checklist[idx].done;
+    renderJobStage();
+  }
+  function formatTimer(s) {
+    const m = String(Math.floor(s / 60)).padStart(2, '0');
+    const sec = String(s % 60).padStart(2, '0');
+    return `00:${m}:${sec}`;
+  }
+
+  // Extra Parts Quotation Sheet
+  function openExtraPartsSheet() {
+    openSheet(`
+      <div class="sheet-handle"></div>
+      <div style="font-size:16px;font-weight:900;margin-bottom:4px;">Add Extra Parts / Quotation</div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:14px;">Customer receives a realtime approval prompt before billing.</div>
+      ${[
+        { name: 'Copper Flare Nut & Valve', price: 450 },
+        { name: 'Capacitor Replacement (35µF)', price: 650 },
+        { name: 'Drain Pipe Extension (2m)', price: 250 }
+      ].map(item => `
+        <button class="ctrl-btn" onclick="addExtraPart('${item.name}', ${item.price})">
+          <span>${item.name}</span><span style="color:var(--accent);">+₹${item.price}</span>
+        </button>
+      `).join('')}
+      <button class="btn btn-outline btn-full" style="margin-top:8px;" onclick="closeSheet()">Close</button>
+    `);
+  }
+
+  function addExtraPart(name, price) {
+    extraParts.push({ name, price });
+    extraPartsTotal += price;
+    closeSheet();
+    renderJobStage();
+    showRealtimeToast('💬 Customer Approved Quote!', `${name} (+₹${price}) added to final invoice.`);
+  }
+
+  // Withdraw Sheet
+  function openWithdrawSheet() {
+    openSheet(`
+      <div class="sheet-handle"></div>
+      <div style="font-size:16px;font-weight:900;margin-bottom:4px;">Instant Bank Withdrawal</div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:14px;">Transfer ₹6,840 to HDFC Bank •••• 4821 with ₹0 fee.</div>
+      <button class="btn btn-emerald btn-full" onclick="closeSheet();showRealtimeToast('💸 ₹6,840 Transferred','IMPS settlement completed to HDFC ••4821')">Confirm Instant Payout →</button>
+      <button class="btn btn-outline btn-full" style="margin-top:8px;" onclick="closeSheet()">Cancel</button>
+    `);
+  }
+
+  function openSheet(html) {
+    document.getElementById('sheetCard').innerHTML = html;
+    document.getElementById('sheetBackdrop').classList.add('open');
+  }
+  function closeSheet() {
+    document.getElementById('sheetBackdrop').classList.remove('open');
+  }
+
+  // Jobs List Filter
+  function filterJobs(tab, btn) {
+    if (btn) {
+      btn.parentElement.querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    }
+    const list = allJobs[tab] || [];
+    document.getElementById('jobsList').innerHTML = list.map(j => `
+      <div class="glass-card job-card" onclick="${j.openJob ? "go('job')" : "showRealtimeToast('" + j.id + "','" + j.title + "')"}">
+        <div class="row between">
+          <span class="chip ${j.chip}">${j.status}</span>
+          <span style="font-size:11.5px;font-weight:700;color:var(--muted);">${j.id}</span>
+        </div>
+        <div class="job-title">${j.title}</div>
+        <div class="job-meta">📍 ${j.addr} · 🕒 ${j.time}</div>
+        <div class="row between" style="margin-top:10px;padding-top:8px;border-top:1px solid #F1F5F9;">
+          <span style="font-weight:900;font-size:15px;">₹${j.pay}</span>
+          <span style="font-size:12px;font-weight:800;color:var(--accent);">${j.openJob ? 'Open Workflow →' : 'View Details →'}</span>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  // Notifications Center
+  function renderNotifications() {
+    const unreadCount = notifications.filter(n => n.unread).length;
+    const badge = document.getElementById('notifBadge');
+    badge.style.display = unreadCount > 0 ? 'flex' : 'none';
+    badge.textContent = unreadCount;
+
+    document.getElementById('notifList').innerHTML = notifications.map(n => `
+      <div class="glass-card ${n.unread ? 'accent-tint' : ''}" style="padding:13px;margin-bottom:10px;cursor:pointer;" onclick="openNotif(${n.id})">
+        <div class="row gap-12" style="align-items:flex-start;">
+          <div class="rt-ico">${n.ico}</div>
+          <div style="flex:1;">
+            <div class="row between">
+              <div style="font-size:13px;font-weight:900;">${n.title}</div>
+              <span style="font-size:10.5px;color:var(--muted);font-weight:600;">${n.time}</span>
+            </div>
+            <div style="font-size:11.5px;color:var(--muted);margin-top:3px;line-height:1.4;">${n.body}</div>
+          </div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function openNotif(id) {
+    const n = notifications.find(x => x.id === id);
+    if (!n) return;
+    n.unread = false;
+    renderNotifications();
+    if (n.action) n.action();
+  }
+
+  function markAllRead() {
+    notifications.forEach(n => n.unread = false);
+    renderNotifications();
+    showRealtimeToast('All caught up', 'All notifications marked as read.');
+  }
+
+  // Init
+  filterJobs('active');
+  renderNotifications();
+</script>
+</body>
+</html>
