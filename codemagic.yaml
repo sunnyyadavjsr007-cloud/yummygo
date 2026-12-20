@@ -2,8 +2,10 @@
 #
 # One-time setup in Codemagic (Teams > Integrations / Code signing identities):
 #   1. App Store Connect API key integration, named exactly: yummygo_asc
-#   2. iOS distribution certificate + App Store provisioning profile for each bundle id,
-#      or let Codemagic fetch them automatically through the integration above.
+#   2. Signing is automatic: each build fetches/creates the distribution certificate and App Store
+#      profile through that integration. It needs one secret in a variable group named apple_signing:
+#      CERTIFICATE_PRIVATE_KEY = contents of an RSA private key (PEM). Keep the same key for all apps.
+#      The App IDs must exist in Apple Developer (Push Notifications enabled for driver/store/tech).
 #   3. Per-app secret env var (group: firebase_<app>) holding the base64 of that app's
 #      GoogleService-Info.plist:  base64 -w0 GoogleService-Info.plist
 #      (the plists are not committed, so CI writes them in before building).
@@ -28,9 +30,7 @@ workflows:
       cocoapods: default
       groups:
         - firebase_customer
-      ios_signing:
-        distribution_type: app_store
-        bundle_identifier: com.yummygo.customer
+        - apple_signing
       vars:
         BUNDLE_ID: com.yummygo.customer
     integrations:
@@ -49,7 +49,16 @@ workflows:
         script: |
           cd ios
           pod install --repo-update
-      - name: Set up code signing
+      - name: Set up keychain
+        script: keychain initialize
+      - name: Fetch signing files (creates certificate/profile if missing)
+        script: |
+          app-store-connect fetch-signing-files "$BUNDLE_ID" \
+            --type IOS_APP_STORE \
+            --create
+      - name: Add certificates to keychain
+        script: keychain add-certificates
+      - name: Apply provisioning profiles
         script: xcode-project use-profiles
       - name: Build IPA
         script: |
@@ -72,9 +81,7 @@ workflows:
       cocoapods: default
       groups:
         - firebase_driver
-      ios_signing:
-        distribution_type: app_store
-        bundle_identifier: com.yummygo.driver
+        - apple_signing
       vars:
         BUNDLE_ID: com.yummygo.driver
     integrations:
@@ -93,7 +100,16 @@ workflows:
         script: |
           cd ios
           pod install --repo-update
-      - name: Set up code signing
+      - name: Set up keychain
+        script: keychain initialize
+      - name: Fetch signing files (creates certificate/profile if missing)
+        script: |
+          app-store-connect fetch-signing-files "$BUNDLE_ID" \
+            --type IOS_APP_STORE \
+            --create
+      - name: Add certificates to keychain
+        script: keychain add-certificates
+      - name: Apply provisioning profiles
         script: xcode-project use-profiles
       - name: Build IPA
         script: |
@@ -116,9 +132,7 @@ workflows:
       cocoapods: default
       groups:
         - firebase_seller
-      ios_signing:
-        distribution_type: app_store
-        bundle_identifier: com.yummygo.store
+        - apple_signing
       vars:
         BUNDLE_ID: com.yummygo.store
     integrations:
@@ -137,7 +151,16 @@ workflows:
         script: |
           cd ios
           pod install --repo-update
-      - name: Set up code signing
+      - name: Set up keychain
+        script: keychain initialize
+      - name: Fetch signing files (creates certificate/profile if missing)
+        script: |
+          app-store-connect fetch-signing-files "$BUNDLE_ID" \
+            --type IOS_APP_STORE \
+            --create
+      - name: Add certificates to keychain
+        script: keychain add-certificates
+      - name: Apply provisioning profiles
         script: xcode-project use-profiles
       - name: Build IPA
         script: |
@@ -160,9 +183,7 @@ workflows:
       cocoapods: default
       groups:
         - firebase_tech
-      ios_signing:
-        distribution_type: app_store
-        bundle_identifier: com.yummygo.tech
+        - apple_signing
       vars:
         BUNDLE_ID: com.yummygo.tech
     integrations:
@@ -181,7 +202,16 @@ workflows:
         script: |
           cd ios
           pod install --repo-update
-      - name: Set up code signing
+      - name: Set up keychain
+        script: keychain initialize
+      - name: Fetch signing files (creates certificate/profile if missing)
+        script: |
+          app-store-connect fetch-signing-files "$BUNDLE_ID" \
+            --type IOS_APP_STORE \
+            --create
+      - name: Add certificates to keychain
+        script: keychain add-certificates
+      - name: Apply provisioning profiles
         script: xcode-project use-profiles
       - name: Build IPA
         script: |
