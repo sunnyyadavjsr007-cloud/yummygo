@@ -66,5 +66,20 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>YummyGo Driver uses your location to match you with nearby orders and navigate to pickups and drop-offs.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>YummyGo Driver shares your live location with customers and restaurants while you are on a delivery, even when the app is in the background.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Allow camera access to scan QR codes and take photos for documents, parcels and proof of delivery.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Allow photo access to upload documents and photos.</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+		<string>remote-notification</string>
+	</array>
 </dict>
 </plist>

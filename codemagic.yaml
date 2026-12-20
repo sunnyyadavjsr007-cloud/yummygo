@@ -8,6 +8,8 @@
 #      GoogleService-Info.plist:  base64 -w0 GoogleService-Info.plist
 #      (the plists are not committed, so CI writes them in before building).
 #
+# Push (driver/seller/tech): enable the Push Notifications capability on each App ID in the Apple
+# developer portal and upload an APNs key in Firebase > Cloud Messaging, or the profile/push will fail.
 # Build number comes from pubspec.yaml (version: x.y.z+N). Bump N before every TestFlight upload.
 
 definitions:

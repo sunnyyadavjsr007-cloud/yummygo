@@ -66,5 +66,19 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>YummyGo Pro uses your location to share your arrival with customers and find nearby jobs.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>YummyGo Pro uses your location to share your arrival with customers during a job.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Allow camera access to take photos of your documents and completed work.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Allow photo access to upload documents and work photos.</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
 </dict>
 </plist>

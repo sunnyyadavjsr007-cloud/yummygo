@@ -66,5 +66,19 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>YummyGo Seller uses your location to set your restaurant's position on the map.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>YummyGo Seller uses your location to set your restaurant's position on the map.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Allow camera access to scan QR codes and take photos of your menu items and restaurant.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Allow photo access to upload menu item and restaurant images.</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
 </dict>
 </plist>
