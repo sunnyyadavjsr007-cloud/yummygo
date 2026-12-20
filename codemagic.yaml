@@ -1,7 +1,7 @@
 # Codemagic CI for the YummyGo iOS apps (monorepo: one workflow per app).
 #
 # One-time setup in Codemagic (Teams > Integrations / Code signing identities):
-#   1. App Store Connect API key integration, named exactly: yummygo_asc
+#   1. App Store Connect API key integration, named exactly: YummyGo
 #   2. Signing is automatic: each build fetches/creates the distribution certificate and App Store
 #      profile through that integration. It needs one secret in a variable group named apple_signing:
 #      CERTIFICATE_PRIVATE_KEY = contents of an RSA private key (PEM). Keep the same key for all apps.
@@ -34,7 +34,7 @@ workflows:
       vars:
         BUNDLE_ID: com.yummygo.customer
     integrations:
-      app_store_connect: yummygo_asc
+      app_store_connect: YummyGo
     scripts:
       - name: Write GoogleService-Info.plist
         script: |
@@ -85,7 +85,7 @@ workflows:
       vars:
         BUNDLE_ID: com.yummygo.driver
     integrations:
-      app_store_connect: yummygo_asc
+      app_store_connect: YummyGo
     scripts:
       - name: Write GoogleService-Info.plist
         script: |
@@ -136,7 +136,7 @@ workflows:
       vars:
         BUNDLE_ID: com.yummygo.store
     integrations:
-      app_store_connect: yummygo_asc
+      app_store_connect: YummyGo
     scripts:
       - name: Write GoogleService-Info.plist
         script: |
@@ -187,7 +187,7 @@ workflows:
       vars:
         BUNDLE_ID: com.yummygo.tech
     integrations:
-      app_store_connect: yummygo_asc
+      app_store_connect: YummyGo
     scripts:
       - name: Write GoogleService-Info.plist
         script: |
