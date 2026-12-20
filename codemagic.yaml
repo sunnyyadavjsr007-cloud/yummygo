@@ -1,0 +1,194 @@
+# Codemagic CI for the YummyGo iOS apps (monorepo: one workflow per app).
+#
+# One-time setup in Codemagic (Teams > Integrations / Code signing identities):
+#   1. App Store Connect API key integration, named exactly: yummygo_asc
+#   2. iOS distribution certificate + App Store provisioning profile for each bundle id,
+#      or let Codemagic fetch them automatically through the integration above.
+#   3. Per-app secret env var (group: firebase_<app>) holding the base64 of that app's
+#      GoogleService-Info.plist:  base64 -w0 GoogleService-Info.plist
+#      (the plists are not committed, so CI writes them in before building).
+#
+# Build number comes from pubspec.yaml (version: x.y.z+N). Bump N before every TestFlight upload.
+
+definitions:
+  instance: &instance
+    instance_type: mac_mini_m2
+    max_build_duration: 90
+
+workflows:
+  ios-customer:
+    name: YummyGo iOS
+    <<: *instance
+    working_directory: customerv2
+    environment:
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+      groups:
+        - firebase_customer
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.yummygo.customer
+      vars:
+        BUNDLE_ID: com.yummygo.customer
+    integrations:
+      app_store_connect: yummygo_asc
+    scripts:
+      - name: Write GoogleService-Info.plist
+        script: |
+          if [ -n "$GOOGLE_SERVICE_INFO_PLIST" ]; then
+            echo "$GOOGLE_SERVICE_INFO_PLIST" | base64 --decode > ios/Runner/GoogleService-Info.plist
+          fi
+          test -f ios/Runner/GoogleService-Info.plist || { echo "Missing GoogleService-Info.plist"; exit 1; }
+          grep -A1 BUNDLE_ID ios/Runner/GoogleService-Info.plist | grep -q "$BUNDLE_ID" || { echo "plist BUNDLE_ID does not match $BUNDLE_ID"; exit 1; }
+      - name: Flutter packages
+        script: flutter pub get
+      - name: Pods
+        script: |
+          cd ios
+          pod install --repo-update
+      - name: Set up code signing
+        script: xcode-project use-profiles
+      - name: Build IPA
+        script: |
+          flutter build ipa --release \
+            --export-options-plist=/Users/builder/export_options.plist
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+  ios-driver:
+    name: YummyGo Driver iOS
+    <<: *instance
+    working_directory: driver
+    environment:
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+      groups:
+        - firebase_driver
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.yummygo.driver
+      vars:
+        BUNDLE_ID: com.yummygo.driver
+    integrations:
+      app_store_connect: yummygo_asc
+    scripts:
+      - name: Write GoogleService-Info.plist
+        script: |
+          if [ -n "$GOOGLE_SERVICE_INFO_PLIST" ]; then
+            echo "$GOOGLE_SERVICE_INFO_PLIST" | base64 --decode > ios/Runner/GoogleService-Info.plist
+          fi
+          test -f ios/Runner/GoogleService-Info.plist || { echo "Missing GoogleService-Info.plist"; exit 1; }
+          grep -A1 BUNDLE_ID ios/Runner/GoogleService-Info.plist | grep -q "$BUNDLE_ID" || { echo "plist BUNDLE_ID does not match $BUNDLE_ID"; exit 1; }
+      - name: Flutter packages
+        script: flutter pub get
+      - name: Pods
+        script: |
+          cd ios
+          pod install --repo-update
+      - name: Set up code signing
+        script: xcode-project use-profiles
+      - name: Build IPA
+        script: |
+          flutter build ipa --release \
+            --export-options-plist=/Users/builder/export_options.plist
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+  ios-seller:
+    name: YummyGo Seller iOS
+    <<: *instance
+    working_directory: restaurant
+    environment:
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+      groups:
+        - firebase_seller
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.yummygo.store
+      vars:
+        BUNDLE_ID: com.yummygo.store
+    integrations:
+      app_store_connect: yummygo_asc
+    scripts:
+      - name: Write GoogleService-Info.plist
+        script: |
+          if [ -n "$GOOGLE_SERVICE_INFO_PLIST" ]; then
+            echo "$GOOGLE_SERVICE_INFO_PLIST" | base64 --decode > ios/Runner/GoogleService-Info.plist
+          fi
+          test -f ios/Runner/GoogleService-Info.plist || { echo "Missing GoogleService-Info.plist"; exit 1; }
+          grep -A1 BUNDLE_ID ios/Runner/GoogleService-Info.plist | grep -q "$BUNDLE_ID" || { echo "plist BUNDLE_ID does not match $BUNDLE_ID"; exit 1; }
+      - name: Flutter packages
+        script: flutter pub get
+      - name: Pods
+        script: |
+          cd ios
+          pod install --repo-update
+      - name: Set up code signing
+        script: xcode-project use-profiles
+      - name: Build IPA
+        script: |
+          flutter build ipa --release \
+            --export-options-plist=/Users/builder/export_options.plist
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+  ios-tech:
+    name: YummyGo Pro iOS
+    <<: *instance
+    working_directory: technician
+    environment:
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+      groups:
+        - firebase_tech
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.yummygo.tech
+      vars:
+        BUNDLE_ID: com.yummygo.tech
+    integrations:
+      app_store_connect: yummygo_asc
+    scripts:
+      - name: Write GoogleService-Info.plist
+        script: |
+          if [ -n "$GOOGLE_SERVICE_INFO_PLIST" ]; then
+            echo "$GOOGLE_SERVICE_INFO_PLIST" | base64 --decode > ios/Runner/GoogleService-Info.plist
+          fi
+          test -f ios/Runner/GoogleService-Info.plist || { echo "Missing GoogleService-Info.plist"; exit 1; }
+          grep -A1 BUNDLE_ID ios/Runner/GoogleService-Info.plist | grep -q "$BUNDLE_ID" || { echo "plist BUNDLE_ID does not match $BUNDLE_ID"; exit 1; }
+      - name: Flutter packages
+        script: flutter pub get
+      - name: Pods
+        script: |
+          cd ios
+          pod install --repo-update
+      - name: Set up code signing
+        script: xcode-project use-profiles
+      - name: Build IPA
+        script: |
+          flutter build ipa --release \
+            --export-options-plist=/Users/builder/export_options.plist
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
